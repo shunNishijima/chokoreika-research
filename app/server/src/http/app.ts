@@ -39,6 +39,7 @@ const eventSchema = z.object({
   place: z.string().max(80).default(""),
   host: z.string().max(40).default(""),
   nextDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
+  isTest: z.boolean().optional(),
 });
 
 function csvCell(v: unknown) {
@@ -249,13 +250,13 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
 
   adminApi.get("/me", (c) => c.json({ email: c.get("admin") }));
 
-  // ?demo=0 のとき、デモデータ（会場・名前の目印付き）を除く
+  // ?demo=0 のとき、デモデータ（会場・名前の目印付き）とテストの印が付いた記録を除く
   const noDemo = (c: { req: { query: (k: string) => string | undefined } }) => c.req.query("demo") === "0";
-  const realEvent = ne(events.place, DEMO_PLACE);
-  const realPerson = or(isNull(participants.name), notLike(participants.name, `${DEMO_NAME_PREFIX}%`));
-  const dropDemo = <E extends { id: number; place: string }, P extends { id: number; name: string | null }, A extends { eventId: number; participantId: number }>(evs: E[], ps: P[], as: A[]) => {
-    const e = evs.filter((x) => x.place !== DEMO_PLACE);
-    const p = ps.filter((x) => !(x.name ?? "").startsWith(DEMO_NAME_PREFIX));
+  const realEvent = and(ne(events.place, DEMO_PLACE), eq(events.isTest, false));
+  const realPerson = and(or(isNull(participants.name), notLike(participants.name, `${DEMO_NAME_PREFIX}%`)), eq(participants.isTest, false));
+  const dropDemo = <E extends { id: number; place: string; isTest: boolean }, P extends { id: number; name: string | null; isTest: boolean }, A extends { eventId: number; participantId: number }>(evs: E[], ps: P[], as: A[]) => {
+    const e = evs.filter((x) => x.place !== DEMO_PLACE && !x.isTest);
+    const p = ps.filter((x) => !(x.name ?? "").startsWith(DEMO_NAME_PREFIX) && !x.isTest);
     const eIds = new Set(e.map((x) => x.id));
     const pIds = new Set(p.map((x) => x.id));
     return { evs: e, ps: p, as: as.filter((a) => eIds.has(a.eventId) && pIds.has(a.participantId)), pIds };
@@ -286,9 +287,13 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
   });
 
   adminApi.patch("/events/:id", async (c) => {
-    const parsed = eventSchema.partial().safeParse(await c.req.json().catch(() => null));
+    const raw = await c.req.json().catch(() => null);
+    const parsed = eventSchema.partial().safeParse(raw);
     if (!parsed.success) return c.json({ error: "invalid" }, 400);
-    const [ev] = await db.update(events).set(parsed.data).where(eq(events.id, Number(c.req.param("id")))).returning();
+    // partial() でも default が埋まるため、送られてきた項目だけを更新する（ほかの欄を空にしない）
+    const patch = Object.fromEntries(Object.entries(parsed.data).filter(([k]) => k in raw));
+    if (Object.keys(patch).length === 0) return c.json({ error: "invalid" }, 400);
+    const [ev] = await db.update(events).set(patch).where(eq(events.id, Number(c.req.param("id")))).returning();
     return ev ? c.json(ev) : c.json({ error: "not found" }, 404);
   });
 
@@ -420,6 +425,13 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
     return c.json({ ok: true });
   });
 
+  adminApi.patch("/participants/:code", async (c) => {
+    const body = z.object({ isTest: z.boolean() }).safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: "invalid" }, 400);
+    const [row] = await db.update(participants).set({ isTest: body.data.isTest }).where(eq(participants.code, c.req.param("code"))).returning();
+    return row ? c.json(row) : c.json({ error: "not found" }, 404);
+  });
+
   adminApi.get("/participants", async (c) => c.json(await db.select().from(participants).where(noDemo(c) ? realPerson : undefined).orderBy(asc(participants.code))));
 
   adminApi.get("/options", async (c) => c.json(await optionLists()));
@@ -440,7 +452,7 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
   adminApi.get("/dashboard", async (c) => {
     const q = c.req.query();
     const [allEvs, allPs, allAs] = await Promise.all([
-      db.select({ id: events.id, date: events.date, kind: events.kind, place: events.place }).from(events),
+      db.select({ id: events.id, date: events.date, kind: events.kind, place: events.place, isTest: events.isTest }).from(events),
       db.select().from(participants),
       db.select({ eventId: attendances.eventId, participantId: attendances.participantId, role: attendances.role, moodBefore: attendances.moodBefore, moodAfter: attendances.moodAfter }).from(attendances),
     ]);
@@ -456,7 +468,7 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
   adminApi.get("/report", async (c) => {
     const q = c.req.query();
     const [allEvs, allPs, allAs] = await Promise.all([
-      db.select({ id: events.id, date: events.date, kind: events.kind, host: events.host, place: events.place }).from(events),
+      db.select({ id: events.id, date: events.date, kind: events.kind, host: events.host, place: events.place, isTest: events.isTest }).from(events),
       db.select().from(participants),
       db.select({ eventId: attendances.eventId, participantId: attendances.participantId, role: attendances.role, moodBefore: attendances.moodBefore, moodAfter: attendances.moodAfter, checkedInAt: attendances.checkedInAt, checkedOutAt: attendances.checkedOutAt }).from(attendances),
     ]);

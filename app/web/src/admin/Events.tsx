@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import QRCode from "qrcode";
 import { api, jpDate } from "../lib/api";
 
-type Ev = { id: number; date: string; kind: string; place: string; host: string; nextDate: string | null; kioskToken: string; attendanceCount: number };
+type Ev = { id: number; date: string; kind: string; place: string; host: string; nextDate: string | null; kioskToken: string; attendanceCount: number; isTest: boolean };
 type Att = { id: number; role: string; checkedInAt: string; checkedOutAt: string | null; moodBefore: number | null; moodAfter: number | null; code: string; name: string | null; ageGroup: string | null; gender: string | null; town: string | null; club: string | null };
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
@@ -42,7 +42,7 @@ export function Events() {
             {list.data?.map((e) => (
               <li key={e.id}>
                 <button onClick={() => setSelected(e.id)} className={`w-full text-left rounded-xl px-4 py-3 flex justify-between gap-3 ${selected === e.id ? "bg-navy text-white" : "hover:bg-paper"}`}>
-                  <span><b>{jpDate(e.date)}</b> {e.kind}</span><span className="tabular-nums">{e.attendanceCount}人</span>
+                  <span><b>{jpDate(e.date)}</b> {e.kind}{e.isTest && <span className="ml-2 text-xs font-bold rounded px-1.5 py-0.5 bg-alert-soft text-alert">テスト</span>}</span><span className="tabular-nums">{e.attendanceCount}人</span>
                 </button>
               </li>
             ))}
@@ -74,6 +74,10 @@ function EventDetail({ ev }: { ev: Ev }) {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["event", ev.id] }); qc.invalidateQueries({ queryKey: ["events"] }); },
   });
   const [confirmId, setConfirmId] = useState<number | null>(null);
+  const markTest = useMutation({
+    mutationFn: (isTest: boolean) => api(`/api/admin/events/${ev.id}`, { method: "PATCH", body: JSON.stringify({ isTest }) }),
+    onSuccess: () => qc.invalidateQueries(),
+  });
 
   return (
     <div className="space-y-6">
@@ -86,6 +90,10 @@ function EventDetail({ ev }: { ev: Ev }) {
           <div className="flex gap-2 mt-3">
             <button onClick={() => { navigator.clipboard.writeText(url); setCopied(true); }} className="rounded-xl border-2 border-line px-3 py-2 font-bold">{copied ? "コピーしました" : "リンクをコピー"}</button>
             <a href={url} target="_blank" rel="noreferrer" className="rounded-xl border-2 border-line px-3 py-2 font-bold">この端末で開く</a>
+            <button onClick={() => markTest.mutate(!ev.isTest)} disabled={markTest.isPending} aria-pressed={ev.isTest}
+              className={`rounded-xl border-2 px-3 py-2 font-bold ${ev.isTest ? "bg-alert-soft text-alert border-alert" : "border-line"}`}>
+              {ev.isTest ? "テストの印を外す" : "テストの会にする"}
+            </button>
           </div>
           <p className="text-sm text-ink-soft mt-2">このリンクを知っている人は受付ができます。会のあとは共有しないでください。</p>
         </div>

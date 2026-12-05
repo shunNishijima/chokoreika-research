@@ -69,3 +69,26 @@ test("given デモデータと実データ / when デモデータを消す / the
   assert.equal(evs.length, 1);
   assert.equal((await req("/api/admin/demo")).body.present, false);
 });
+
+test("given 実データの会と参加者 / when テストの印を付けて demo=0 / then 印付きの会・参加者・その出席が除かれ、印を外すと戻る", async () => {
+  const real = await req("/api/kiosk/events", "POST", { club: "みゆき会", kind: "朝ご飯会" });
+  const t = await req("/api/kiosk/events", "POST", { club: "みゆき会", kind: "映画会" });
+  const a = await req(`/api/kiosk/events/${real.body.id}/register`, "POST", { consent: true, name: "本物 二郎" });
+  const b = await req(`/api/kiosk/events/${real.body.id}/register`, "POST", { consent: true, name: "試し 三郎" });
+  await req(`/api/kiosk/events/${t.body.id}/register`, "POST", { consent: true, name: "本物 四郎" });
+  assert.equal((await req(`/api/admin/participants/${b.body.code}`, "PATCH", { isTest: true })).status, 200);
+  await req(`/api/admin/events/${t.body.id}`, "PATCH", { place: "公民館", host: "みゆき会" });
+  const patched = await req(`/api/admin/events/${t.body.id}`, "PATCH", { isTest: true });
+  assert.equal(patched.status, 200);
+  assert.equal(patched.body.place, "公民館"); // 印だけ変え、ほかの欄は消さない
+  assert.equal(patched.body.host, "みゆき会");
+  const names = (await req("/api/admin/participants?demo=0")).body.map((p: any) => p.name);
+  assert.ok(names.includes("本物 二郎") && !names.includes("試し 三郎"));
+  assert.deepEqual((await req("/api/admin/events?demo=0")).body.map((e: any) => e.id), [real.body.id]);
+  assert.equal((await req("/api/admin/dashboard?demo=0")).body.kpis.visits, 2); // 前のテストの本物 一郎 + 本物 二郎
+  const csv = await (await app().request("/api/admin/export/attendances.csv?demo=0", { headers: admin })).text();
+  assert.ok(csv.includes(a.body.code) && !csv.includes(b.body.code));
+  assert.equal((await req("/api/admin/participants")).body.find((p: any) => p.code === b.body.code).isTest, true);
+  await req(`/api/admin/participants/${b.body.code}`, "PATCH", { isTest: false });
+  assert.ok((await req("/api/admin/participants?demo=0")).body.some((p: any) => p.name === "試し 三郎"));
+});

@@ -15,6 +15,8 @@ export const participants = pgTable("participants", {
   mobility: text("mobility"),
   // 生まれ年（西暦）。ネコ受付で「昭和何年」を聞く
   birthYear: integer("birth_year"),
+  // 受付の試し打ちなどテスト用の記録。「デモデータを除く」で一緒に除く
+  isTest: boolean("is_test").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -26,6 +28,7 @@ export const events = pgTable("events", {
   host: text("host").notNull().default(""),
   nextDate: date("next_date", { mode: "string" }),
   kioskToken: text("kiosk_token").notNull().unique(),
+  isTest: boolean("is_test").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

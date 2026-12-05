@@ -1,10 +1,15 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminUrl, api } from "../lib/api";
 
-type P = { code: string; consent: boolean; name: string | null; ageGroup: string | null; gender: string | null; town: string | null; club: string | null; trigger: string | null; livingAlone: string | null; mobility: string | null; birthYear: number | null; createdAt: string };
+type P = { code: string; consent: boolean; name: string | null; ageGroup: string | null; gender: string | null; town: string | null; club: string | null; trigger: string | null; livingAlone: string | null; mobility: string | null; birthYear: number | null; createdAt: string; isTest: boolean };
 
 export function Participants() {
+  const qc = useQueryClient();
   const q = useQuery({ queryKey: ["participants"], queryFn: () => api<P[]>("/api/admin/participants") });
+  const markTest = useMutation({
+    mutationFn: ({ code, isTest }: { code: string; isTest: boolean }) => api(`/api/admin/participants/${code}`, { method: "PATCH", body: JSON.stringify({ isTest }) }),
+    onSuccess: () => qc.invalidateQueries(),
+  });
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
@@ -18,7 +23,7 @@ export function Participants() {
       <p className="text-ink-soft">名前はこの管理画面だけで表示します。CSV と外部共有モードには名前を含めません。住所は記録していません。</p>
       <div className="rounded-2xl bg-card border border-line p-4 overflow-x-auto">
         <table className="w-full text-left">
-          <thead className="text-sm text-ink-soft"><tr>{["ID", "名前", "同意", "年代", "性別", "市町村", "老人会", "きっかけ", "一人暮らし", "来た手段", "生まれ年", "登録日"].map((h) => <th key={h} className="py-2 pr-3 whitespace-nowrap">{h}</th>)}</tr></thead>
+          <thead className="text-sm text-ink-soft"><tr>{["ID", "名前", "同意", "年代", "性別", "市町村", "老人会", "きっかけ", "一人暮らし", "来た手段", "生まれ年", "登録日", "テスト"].map((h) => <th key={h} className="py-2 pr-3 whitespace-nowrap">{h}</th>)}</tr></thead>
           <tbody>
             {q.data?.map((p) => (
               <tr key={p.code} className="border-t border-line">
@@ -28,6 +33,12 @@ export function Participants() {
                 {[p.ageGroup, p.gender, p.town, p.club, p.trigger, p.livingAlone, p.mobility].map((v, i) => <td key={i} className="pr-3 whitespace-nowrap">{v ?? "—"}</td>)}
                 <td className="pr-3 whitespace-nowrap">{p.birthYear && p.birthYear >= 1926 && p.birthYear <= 1989 ? `昭和${p.birthYear - 1925}年（${p.birthYear}）` : p.birthYear ?? "—"}</td>
                 <td className="pr-3 whitespace-nowrap">{p.createdAt.slice(0, 10)}</td>
+                <td className="pr-3">
+                  <button onClick={() => markTest.mutate({ code: p.code, isTest: !p.isTest })} disabled={markTest.isPending} aria-pressed={p.isTest}
+                    className={`rounded-lg border-2 px-2 py-1 text-sm font-bold whitespace-nowrap ${p.isTest ? "bg-alert-soft text-alert border-alert" : "border-line text-ink-soft"}`}>
+                    {p.isTest ? "テスト" : "印を付ける"}
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
