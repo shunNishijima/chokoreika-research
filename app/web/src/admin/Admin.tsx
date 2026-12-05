@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { NavLink, Navigate, Route, Routes } from "react-router";
-import { api, ApiError } from "../lib/api";
+import { api, ApiError, getExcludeDemo, setExcludeDemo } from "../lib/api";
 import { Dashboard } from "./Dashboard";
 import { Events } from "./Events";
 import { Participants } from "./Participants";
@@ -71,6 +71,8 @@ const tabs = [["", "ダッシュボード"], ["report", "報告書"], ["events",
 
 function Shell({ email }: { email: string }) {
   const qc = useQueryClient();
+  const [noDemo, setNoDemo] = useState(getExcludeDemo);
+  const toggleDemo = () => { setExcludeDemo(!noDemo); setNoDemo(!noDemo); qc.invalidateQueries(); };
   const logout = async () => { await api("/api/auth/logout", { method: "POST" }); qc.setQueryData(["me"], null); };
   return (
     <div className="min-h-full">
@@ -83,8 +85,12 @@ function Shell({ email }: { email: string }) {
                 className={({ isActive }) => `px-4 py-2 rounded-xl text-base font-bold whitespace-nowrap ${isActive ? "bg-navy text-white" : "text-ink hover:bg-paper"}`}>{label}</NavLink>
             ))}
           </nav>
+          <button onClick={toggleDemo} aria-pressed={noDemo}
+            className={`ml-auto shrink-0 text-sm font-bold rounded-xl border-2 px-3 py-2 whitespace-nowrap ${noDemo ? "bg-navy text-white border-navy" : "border-line"}`}>
+            {noDemo ? "デモデータを除外中" : "デモデータを除く"}
+          </button>
           {email === "認証なし" ? null : <>
-            <span className="ml-auto text-sm text-ink-soft hidden md:inline">{email}</span>
+            <span className="text-sm text-ink-soft hidden md:inline">{email}</span>
             <button onClick={logout} className="text-sm font-bold rounded-xl border-2 border-line px-3 py-2">ログアウト</button>
           </>}
         </div>

@@ -3,7 +3,7 @@ import { Hono, type Context } from "hono";
 import { getSignedCookie, setSignedCookie } from "hono/cookie";
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import { and, asc, desc, eq, gte, inArray, like, max } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, like, max, ne, notLike, or } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { answers, attendances, events, options, participants, questions, settings } from "../db/schema.js";
 import { BUILTIN_QUESTIONS, resolveOptions } from "../domain/questions.js";
@@ -249,6 +249,18 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
 
   adminApi.get("/me", (c) => c.json({ email: c.get("admin") }));
 
+  // ?demo=0 のとき、デモデータ（会場・名前の目印付き）を除く
+  const noDemo = (c: { req: { query: (k: string) => string | undefined } }) => c.req.query("demo") === "0";
+  const realEvent = ne(events.place, DEMO_PLACE);
+  const realPerson = or(isNull(participants.name), notLike(participants.name, `${DEMO_NAME_PREFIX}%`));
+  const dropDemo = <E extends { id: number; place: string }, P extends { id: number; name: string | null }, A extends { eventId: number; participantId: number }>(evs: E[], ps: P[], as: A[]) => {
+    const e = evs.filter((x) => x.place !== DEMO_PLACE);
+    const p = ps.filter((x) => !(x.name ?? "").startsWith(DEMO_NAME_PREFIX));
+    const eIds = new Set(e.map((x) => x.id));
+    const pIds = new Set(p.map((x) => x.id));
+    return { evs: e, ps: p, as: as.filter((a) => eIds.has(a.eventId) && pIds.has(a.participantId)), pIds };
+  };
+
   adminApi.get("/kiosk-passcode", async (c) => c.json({ isSet: !!(await getSetting("kioskPasscode")) }));
   adminApi.put("/kiosk-passcode", async (c) => {
     const body = z.object({ passcode: z.string().trim().min(4).max(100) }).safeParse(await c.req.json().catch(() => null));
@@ -259,7 +271,7 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
   });
 
   adminApi.get("/events", async (c) => {
-    const evs = await db.select().from(events).orderBy(desc(events.date), desc(events.id));
+    const evs = await db.select().from(events).where(noDemo(c) ? realEvent : undefined).orderBy(desc(events.date), desc(events.id));
     const att = await db.select({ eventId: attendances.eventId }).from(attendances);
     const counts = new Map<number, number>();
     for (const a of att) counts.set(a.eventId, (counts.get(a.eventId) ?? 0) + 1);
@@ -408,7 +420,7 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
     return c.json({ ok: true });
   });
 
-  adminApi.get("/participants", async (c) => c.json(await db.select().from(participants).orderBy(asc(participants.code))));
+  adminApi.get("/participants", async (c) => c.json(await db.select().from(participants).where(noDemo(c) ? realPerson : undefined).orderBy(asc(participants.code))));
 
   adminApi.get("/options", async (c) => c.json(await optionLists()));
   adminApi.put("/options", async (c) => {
@@ -435,25 +447,20 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
     await ensureQuestions();
     const customQuestions = (await db.select().from(questions).where(eq(questions.builtin, false)).orderBy(asc(questions.sort), asc(questions.id))).map((q) => ({ id: q.id, title: q.title, type: q.type, options: q.options }));
     const allAns = await db.select({ participantId: answers.participantId, questionId: answers.questionId, value: answers.value }).from(answers);
-    // demo=0 のときはデモデータ（会場・名前の目印付き）を集計から外す
-    const withDemo = q.demo !== "0";
-    const evs = withDemo ? allEvs : allEvs.filter((e) => e.place !== DEMO_PLACE);
-    const ps = withDemo ? allPs : allPs.filter((p) => !(p.name ?? "").startsWith(DEMO_NAME_PREFIX));
-    const evIds = new Set(evs.map((e) => e.id));
-    const pIds = new Set(ps.map((p) => p.id));
-    const as = allAs.filter((a) => evIds.has(a.eventId) && pIds.has(a.participantId));
-    const ans = allAns.filter((a) => pIds.has(a.participantId));
+    const { evs, ps, as, pIds } = noDemo(c) ? dropDemo(allEvs, allPs, allAs) : { evs: allEvs, ps: allPs, as: allAs, pIds: null };
+    const ans = pIds ? allAns.filter((a) => pIds.has(a.participantId)) : allAns;
     return c.json(buildDashboard({ events: evs, participants: ps, attendances: as, customQuestions, answers: ans }, { from: q.from || undefined, to: q.to || undefined, kind: q.kind || undefined, suppressBelow: q.suppress === "1" ? 5 : undefined }));
   });
 
   // 報告書（行政・協賛企業向け）。既定は外部共有（5人未満を隠す）
   adminApi.get("/report", async (c) => {
     const q = c.req.query();
-    const [evs, ps, as] = await Promise.all([
-      db.select({ id: events.id, date: events.date, kind: events.kind, host: events.host }).from(events),
+    const [allEvs, allPs, allAs] = await Promise.all([
+      db.select({ id: events.id, date: events.date, kind: events.kind, host: events.host, place: events.place }).from(events),
       db.select().from(participants),
       db.select({ eventId: attendances.eventId, participantId: attendances.participantId, role: attendances.role, moodBefore: attendances.moodBefore, moodAfter: attendances.moodAfter, checkedInAt: attendances.checkedInAt, checkedOutAt: attendances.checkedOutAt }).from(attendances),
     ]);
+    const { evs, ps, as } = noDemo(c) ? dropDemo(allEvs, allPs, allAs) : { evs: allEvs, ps: allPs, as: allAs };
     const range = { from: q.from || undefined, to: q.to || undefined, kind: q.kind || undefined, suppressBelow: q.suppress === "0" ? undefined : 5 };
     const asOf = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
     return c.json({
@@ -464,22 +471,23 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
 
   adminApi.get("/export/:name", async (c) => {
     const name = c.req.param("name");
+    const real = noDemo(c);
     let csv: string;
     if (name === "participants.csv") {
-      csv = toCSV(await db.select().from(participants).orderBy(asc(participants.code)), ["code", "consent", "ageGroup", "gender", "town", "club", "trigger", "livingAlone", "mobility", "birthYear", "createdAt"]);
+      csv = toCSV(await db.select().from(participants).where(real ? realPerson : undefined).orderBy(asc(participants.code)), ["code", "consent", "ageGroup", "gender", "town", "club", "trigger", "livingAlone", "mobility", "birthYear", "createdAt"]);
     } else if (name === "attendances.csv") {
       const rows = await db.select({ date: events.date, kind: events.kind, code: participants.code, role: attendances.role, checkedInAt: attendances.checkedInAt, checkedOutAt: attendances.checkedOutAt, moodBefore: attendances.moodBefore, moodAfter: attendances.moodAfter })
         .from(attendances).innerJoin(events, eq(attendances.eventId, events.id)).innerJoin(participants, eq(attendances.participantId, participants.id))
-        .orderBy(asc(events.date), asc(participants.code));
+        .where(real ? and(realEvent, realPerson) : undefined).orderBy(asc(events.date), asc(participants.code));
       csv = toCSV(rows, ["date", "kind", "code", "role", "checkedInAt", "checkedOutAt", "moodBefore", "moodAfter"]);
     } else if (name === "answers.csv") {
       // 追加した質問への回答（名前は含めない）
       const rows = await db.select({ code: participants.code, question: questions.title, value: answers.value, answeredAt: answers.createdAt })
         .from(answers).innerJoin(participants, eq(answers.participantId, participants.id)).innerJoin(questions, eq(answers.questionId, questions.id))
-        .orderBy(asc(participants.code), asc(questions.sort));
+        .where(real ? realPerson : undefined).orderBy(asc(participants.code), asc(questions.sort));
       csv = toCSV(rows, ["code", "question", "value", "answeredAt"]);
     } else if (name === "events.csv") {
-      csv = toCSV(await db.select().from(events).orderBy(asc(events.date)), ["id", "date", "kind", "place", "host", "nextDate"]);
+      csv = toCSV(await db.select().from(events).where(real ? realEvent : undefined).orderBy(asc(events.date)), ["id", "date", "kind", "place", "host", "nextDate"]);
     } else return c.json({ error: "not found" }, 404);
     return c.body(csv, 200, { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="${name}"` });
   });

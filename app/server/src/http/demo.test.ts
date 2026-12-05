@@ -48,6 +48,18 @@ test("given デモデータと実データ / when デモを含めないでダッ
   assert.ok((await req("/api/admin/dashboard")).body.kpis.events >= 10);
 });
 
+test("given デモデータと実データ / when demo=0 で一覧・報告書・CSV / then どれも実データだけ", async () => {
+  assert.deepEqual((await req("/api/admin/participants?demo=0")).body.map((p: any) => p.name), ["本物 一郎"]);
+  assert.equal((await req("/api/admin/events?demo=0")).body.length, 1);
+  assert.equal((await req("/api/admin/report?demo=0")).body.dashboard.kpis.events, 1);
+  const csvRows = async (name: string) => (await (await app().request(`/api/admin/export/${name}?demo=0`, { headers: admin })).text()).trim().split("\n").length - 1;
+  assert.equal(await csvRows("participants.csv"), 1);
+  assert.equal(await csvRows("attendances.csv"), 1);
+  assert.equal(await csvRows("events.csv"), 1);
+  assert.equal(await csvRows("answers.csv"), 0);
+  assert.ok((await req("/api/admin/participants")).body.length > 1);
+});
+
 test("given デモデータと実データ / when デモデータを消す / then デモだけ消えて実データは残る", async () => {
   const r = await req("/api/admin/demo", "DELETE");
   assert.equal(r.status, 200);

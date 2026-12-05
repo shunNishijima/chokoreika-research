@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { api } from "../lib/api";
+import { adminUrl, api } from "../lib/api";
 
 type P = { code: string; consent: boolean; name: string | null; ageGroup: string | null; gender: string | null; town: string | null; club: string | null; trigger: string | null; livingAlone: string | null; mobility: string | null; birthYear: number | null; createdAt: string };
 
@@ -10,7 +10,7 @@ export function Participants() {
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold mr-4">参加者（{q.data?.length ?? 0}人）</h1>
         {["participants", "attendances", "events", "answers"].map((n) => (
-          <a key={n} href={`/api/admin/export/${n}.csv`} className="rounded-xl border-2 border-line bg-card px-3 py-2 font-bold">
+          <a key={n} href={adminUrl(`/api/admin/export/${n}.csv`)} className="rounded-xl border-2 border-line bg-card px-3 py-2 font-bold">
             {({ participants: "参加者", attendances: "出席", events: "開催", answers: "アンケート回答" } as Record<string, string>)[n]}のCSV
           </a>
         ))}
