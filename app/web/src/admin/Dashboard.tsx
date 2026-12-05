@@ -48,11 +48,12 @@ export function Dashboard() {
   const [range, setRange] = useState("all");
   const [kind, setKind] = useState("");
   const [suppress, setSuppress] = useState(false);
+  const [withDemo, setWithDemo] = useState(true);
   const [metric, setMetric] = useState<MetricKey>("visits");
   const r = ranges().find((x) => x.key === range)!;
   const q = useQuery({
-    queryKey: ["dash", range, kind, suppress],
-    queryFn: () => api<Dash>(`/api/admin/dashboard?from=${r.from}&to=${r.to}&kind=${encodeURIComponent(kind)}&suppress=${suppress ? 1 : 0}`),
+    queryKey: ["dash", range, kind, suppress, withDemo],
+    queryFn: () => api<Dash>(`/api/admin/dashboard?from=${r.from}&to=${r.to}&kind=${encodeURIComponent(kind)}&suppress=${suppress ? 1 : 0}&demo=${withDemo ? 1 : 0}`),
   });
   const d = q.data;
 
@@ -67,6 +68,10 @@ export function Dashboard() {
         <label className="flex items-center gap-2 rounded-xl border-2 border-line bg-card px-3 py-2 font-bold cursor-pointer">
           <input type="checkbox" checked={suppress} onChange={(e) => setSuppress(e.target.checked)} className="w-5 h-5" />
           外部共有モード（5人未満を隠す）
+        </label>
+        <label className="flex items-center gap-2 rounded-xl border-2 border-line bg-card px-3 py-2 font-bold cursor-pointer">
+          <input type="checkbox" checked={withDemo} onChange={(e) => setWithDemo(e.target.checked)} className="w-5 h-5" />
+          デモデータを含める
         </label>
         <button onClick={() => window.print()} className="ml-auto rounded-xl bg-navy text-white font-bold px-4 py-2">印刷・PDF</button>
       </div>

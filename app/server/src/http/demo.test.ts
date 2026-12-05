@@ -40,6 +40,14 @@ test("given デモデータを入れ済み / when もう一度入れる / then �
   assert.equal((await req("/api/admin/participants")).body.length, before);
 });
 
+test("given デモデータと実データ / when デモを含めないでダッシュボード / then 実データだけを集計し、指定なしならデモも含める", async () => {
+  const real = (await req("/api/admin/dashboard?demo=0")).body;
+  assert.equal(real.kpis.events, 1);
+  assert.equal(real.kpis.uniques, 1);
+  assert.equal(real.kpis.visits, 1);
+  assert.ok((await req("/api/admin/dashboard")).body.kpis.events >= 10);
+});
+
 test("given デモデータと実データ / when デモデータを消す / then デモだけ消えて実データは残る", async () => {
   const r = await req("/api/admin/demo", "DELETE");
   assert.equal(r.status, 200);

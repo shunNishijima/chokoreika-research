@@ -427,14 +427,22 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
 
   adminApi.get("/dashboard", async (c) => {
     const q = c.req.query();
-    const [evs, ps, as] = await Promise.all([
-      db.select({ id: events.id, date: events.date, kind: events.kind }).from(events),
+    const [allEvs, allPs, allAs] = await Promise.all([
+      db.select({ id: events.id, date: events.date, kind: events.kind, place: events.place }).from(events),
       db.select().from(participants),
       db.select({ eventId: attendances.eventId, participantId: attendances.participantId, role: attendances.role, moodBefore: attendances.moodBefore, moodAfter: attendances.moodAfter }).from(attendances),
     ]);
     await ensureQuestions();
     const customQuestions = (await db.select().from(questions).where(eq(questions.builtin, false)).orderBy(asc(questions.sort), asc(questions.id))).map((q) => ({ id: q.id, title: q.title, type: q.type, options: q.options }));
-    const ans = await db.select({ participantId: answers.participantId, questionId: answers.questionId, value: answers.value }).from(answers);
+    const allAns = await db.select({ participantId: answers.participantId, questionId: answers.questionId, value: answers.value }).from(answers);
+    // demo=0 のときはデモデータ（会場・名前の目印付き）を集計から外す
+    const withDemo = q.demo !== "0";
+    const evs = withDemo ? allEvs : allEvs.filter((e) => e.place !== DEMO_PLACE);
+    const ps = withDemo ? allPs : allPs.filter((p) => !(p.name ?? "").startsWith(DEMO_NAME_PREFIX));
+    const evIds = new Set(evs.map((e) => e.id));
+    const pIds = new Set(ps.map((p) => p.id));
+    const as = allAs.filter((a) => evIds.has(a.eventId) && pIds.has(a.participantId));
+    const ans = allAns.filter((a) => pIds.has(a.participantId));
     return c.json(buildDashboard({ events: evs, participants: ps, attendances: as, customQuestions, answers: ans }, { from: q.from || undefined, to: q.to || undefined, kind: q.kind || undefined, suppressBelow: q.suppress === "1" ? 5 : undefined }));
   });
 
