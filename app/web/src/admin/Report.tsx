@@ -243,7 +243,7 @@ function Body({ d, title, org, host, share, comment, setComment }: { d: Data; ti
         <Sec title="数字の出し方と個人情報の扱い">
           <dl className="grid md:grid-cols-[12rem_1fr] gap-x-6 gap-y-3 text-base leading-relaxed">
             <dt className="font-bold">延べ参加・実人数</dt><dd>延べ参加は受付の回数の合計、実人数は期間中に1回以上来た人の数です。受付の ID（4けたの番号）で同じ人を数えています。</dd>
-            <dt className="font-bold">はじめて来た人</dt><dd>これまでの記録の中で、はじめて受付をした人です。</dd>
+            <dt className="font-bold">はじめて来た人</dt><dd>{host ? "このSCでの参加が期間中に初めてだった人です。他のSCへの参加経験は問いません。" : "全SCの記録の中で、期間中に初めて参加した人です。"}判定には期間前の履歴も含めます。</dd>
             <dt className="font-bold">もう一度来た人の割合</dt><dd>期間中にはじめて来た人のうち、その後にもう一度来た人の割合です。期間の終わりごろにはじめて来た人は、まだ次の会がないため低めに出ます。</dd>
             <dt className="font-bold">滞在時間</dt><dd>入室から退出までの時間です。退出を記録した参加だけで出し、5分未満（押し間違い）と12時間を超えるもの（退出の押し忘れ）は除いています。</dd>
             <dt className="font-bold">年齢層</dt><dd>生まれ年（昭和○年）から計算しています。誕生日前の人は1歳多く数えることがあります。区分は前期高齢者（65〜74歳）・後期高齢者（75歳以上）に合わせています。</dd>

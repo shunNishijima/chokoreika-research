@@ -56,7 +56,7 @@ export function buildDashboard(data: Dataset, range: Range) {
   const firstDate = new Map<number, string>();
   for (const a of data.attendances) {
     const e = evById.get(a.eventId);
-    if (!e) continue;
+    if (!e || (range.host && e.host !== range.host)) continue;
     const prev = firstDate.get(a.participantId);
     if (!prev || e.date < prev) firstDate.set(a.participantId, e.date);
   }
