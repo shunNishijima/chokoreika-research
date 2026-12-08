@@ -61,3 +61,20 @@ test("filter report by SC", async () => {
   assert.equal(other.dashboard.kpis.visits, 0);
   assert.deepEqual(other.report.hosts, []);
 });
+
+
+test("dashboard filters SC together with event kind and period", async () => {
+  await addVisit("Miyuki", "breakfast", "Hanako");
+  await addVisit("Hounan", "movie", "Taro");
+  const request = async (query: string) => (await (await app().request(`/api/admin/dashboard?${query}`)).json()) as any;
+  const all = await request("");
+  assert.equal(all.kpis.visits, 2);
+  const selected = await request("host=Hounan&kind=movie");
+  assert.equal(selected.kpis.events, 1);
+  assert.equal(selected.kpis.visits, 1);
+  assert.equal(selected.kpis.newcomers, 1);
+  assert.deepEqual(selected.series.map((event: any) => event.kind), ["movie"]);
+  assert.equal((await request("host=Hounan&kind=breakfast")).kpis.visits, 0);
+  assert.equal((await request("host=Hounan&to=2000-01-01")).kpis.visits, 0);
+  assert.equal((await request("host=missing")).kpis.events, 0);
+});

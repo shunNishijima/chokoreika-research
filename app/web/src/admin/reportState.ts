@@ -5,11 +5,15 @@ export function commentKey(host: string) {
   return host ? `choko-report-comment:sc:${encodeURIComponent(host)}` : "choko-report-comment";
 }
 
-export function useReportState(hosts: string[] | undefined, hostsReady: boolean) {
+export function useSelectedHost(hosts: string[] | undefined, hostsReady: boolean) {
   const [selectedHost, setHost] = useState("");
   const host = hostsReady && hosts && selectedHost && !hosts.includes(selectedHost) ? "" : selectedHost;
   useEffect(() => { if (host !== selectedHost) setHost(host); }, [host, selectedHost]);
+  return { host, setHost };
+}
 
+export function useReportState(hosts: string[] | undefined, hostsReady: boolean) {
+  const { host, setHost } = useSelectedHost(hosts, hostsReady);
   const [comments, setComments] = useState<Record<string, string>>({});
   const key = commentKey(host);
   const comment = Object.prototype.hasOwnProperty.call(comments, key) ? comments[key] : (() => {

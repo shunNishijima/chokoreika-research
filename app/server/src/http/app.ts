@@ -452,7 +452,7 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
   adminApi.get("/dashboard", async (c) => {
     const q = c.req.query();
     const [allEvs, allPs, allAs] = await Promise.all([
-      db.select({ id: events.id, date: events.date, kind: events.kind, place: events.place, isTest: events.isTest }).from(events),
+      db.select({ id: events.id, date: events.date, kind: events.kind, host: events.host, place: events.place, isTest: events.isTest }).from(events),
       db.select().from(participants),
       db.select({ eventId: attendances.eventId, participantId: attendances.participantId, role: attendances.role, moodBefore: attendances.moodBefore, moodAfter: attendances.moodAfter }).from(attendances),
     ]);
@@ -461,7 +461,7 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
     const allAns = await db.select({ participantId: answers.participantId, questionId: answers.questionId, value: answers.value }).from(answers);
     const { evs, ps, as, pIds } = noDemo(c) ? dropDemo(allEvs, allPs, allAs) : { evs: allEvs, ps: allPs, as: allAs, pIds: null };
     const ans = pIds ? allAns.filter((a) => pIds.has(a.participantId)) : allAns;
-    return c.json(buildDashboard({ events: evs, participants: ps, attendances: as, customQuestions, answers: ans }, { from: q.from || undefined, to: q.to || undefined, kind: q.kind || undefined, suppressBelow: q.suppress === "1" ? 5 : undefined }));
+    return c.json(buildDashboard({ events: evs, participants: ps, attendances: as, customQuestions, answers: ans }, { from: q.from || undefined, to: q.to || undefined, kind: q.kind || undefined, host: q.host || undefined, suppressBelow: q.suppress === "1" ? 5 : undefined }));
   });
 
   // 報告書（行政・協賛企業向け）。既定は外部共有（5人未満を隠す）
