@@ -5,7 +5,7 @@ import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { and, asc, desc, eq, gte, inArray, isNull, like, max, ne, notLike, or } from "drizzle-orm";
 import type { Db } from "../db/client.js";
-import { answers, attendances, events, options, participants, questions, settings } from "../db/schema.js";
+import { answers, attendances, clubActivities, events, options, participants, questions, settings } from "../db/schema.js";
 import { BUILTIN_QUESTIONS, resolveOptions } from "../domain/questions.js";
 import { buildDashboard, nextCode } from "../domain/metrics.js";
 import { buildReport } from "../domain/report.js";
@@ -135,6 +135,27 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
   app.get("/api/kiosk/clubs", async (c) => {
     if (!(await isDevice(c))) return c.json({ error: "unauthorized" }, 401);
     return c.json((await optionLists()).club);
+  });
+
+  // Activity names are saved per club and shared across kiosk devices.
+  app.get("/api/kiosk/activities", async (c) => {
+    if (!(await isDevice(c))) return c.json({ error: "unauthorized" }, 401);
+    const club = z.string().trim().min(1).max(40).safeParse(c.req.query("club"));
+    if (!club.success) return c.json({ error: "invalid" }, 400);
+    const [rows, historical] = await Promise.all([
+      db.select({ name: clubActivities.name }).from(clubActivities)
+        .where(eq(clubActivities.club, club.data)).orderBy(asc(clubActivities.id)),
+      db.selectDistinct({ name: events.kind }).from(events).where(eq(events.host, club.data)).orderBy(asc(events.kind)),
+    ]);
+    return c.json([...new Set([...rows, ...historical].map((row) => row.name))]);
+  });
+
+  app.post("/api/kiosk/activities", async (c) => {
+    if (!kioskOpen) return c.json({ error: "unauthorized" }, 401);
+    const body = z.object({ club: z.string().trim().min(1).max(40), name: z.string().trim().min(1).max(40) }).safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: "invalid" }, 400);
+    await db.insert(clubActivities).values(body.data).onConflictDoNothing();
+    return c.json({ name: body.data.name }, 201);
   });
 
   app.get("/api/kiosk/events", async (c) => {

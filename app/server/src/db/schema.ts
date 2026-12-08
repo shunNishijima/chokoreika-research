@@ -59,6 +59,16 @@ export const options = pgTable(
   (t) => [uniqueIndex("options_kind_label").on(t.kind, t.label)],
 );
 
+export const clubActivities = pgTable(
+  "club_activities",
+  {
+    id: serial("id").primaryKey(),
+    club: text("club").notNull(),
+    name: text("name").notNull(),
+  },
+  (t) => [uniqueIndex("club_activities_club_name").on(t.club, t.name)],
+);
+
 // 受付端末の合言葉など、運営の設定値
 export const settings = pgTable("settings", {
   key: text("key").primaryKey(),

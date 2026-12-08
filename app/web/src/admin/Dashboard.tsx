@@ -1,5 +1,5 @@
 // ダッシュボード: 主要な数字、開催ごとの推移、地域の活性度ヒートマップ（軸を切り替え）、属性の内訳。
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, jpDate } from "../lib/api";
@@ -48,9 +48,15 @@ function ranges() {
 export function Dashboard() {
   const [range, setRange] = useState("all");
   const [kind, setKind] = useState("");
-  const events = useQuery({ queryKey: ["events"], queryFn: () => api<{ host: string }[]>("/api/admin/events") });
+  const events = useQuery({ queryKey: ["events"], queryFn: () => api<{ host: string; kind: string }[]>("/api/admin/events") });
   const hosts = [...new Set((events.data ?? []).map((event) => event.host).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ja"));
   const { host, setHost } = useSelectedHost(events.data ? hosts : undefined, events.isSuccess && !events.isFetching);
+  const defaultKinds = ["朝ご飯会", "映画会", "ご飯会", "その他"];
+  const extraKinds = [...new Set((events.data ?? []).filter((event) => !host || event.host === host).map((event) => event.kind).filter((name) => name && !defaultKinds.includes(name)))].sort((a, b) => a.localeCompare(b, "ja"));
+  const kinds = [...defaultKinds, ...extraKinds];
+  useEffect(() => {
+    if (events.isSuccess && !events.isFetching && kind && !kinds.includes(kind)) setKind("");
+  }, [kind, host, events.data, events.isSuccess, events.isFetching]);
   const [suppress, setSuppress] = useState(false);
   const [metric, setMetric] = useState<MetricKey>("visits");
   const r = ranges().find((x) => x.key === range)!;
@@ -66,7 +72,7 @@ export function Dashboard() {
         <h1 className="text-2xl font-bold mr-4">ダッシュボード</h1>
         <Seg value={range} onChange={setRange} items={ranges().map((x) => [x.key, x.label])} />
         <select value={kind} onChange={(e) => setKind(e.target.value)} className="rounded-xl border-2 border-line bg-card px-3 py-2 font-bold">
-          <option value="">すべての会</option><option>朝ご飯会</option><option>映画会</option><option>ご飯会</option><option>その他</option>
+          <option value="">すべての会</option>{kinds.map((name) => <option key={name} value={name}>{name}</option>)}
         </select>
         <label className="flex items-center gap-2 font-bold">SC
           <select aria-label="SC" value={host} onChange={(e) => setHost(e.target.value)} className="rounded-xl border-2 border-line bg-card px-3 py-2">
