@@ -5,12 +5,12 @@ export type Participant = {
   ageGroup: string | null; gender: string | null; town: string | null; club: string | null;
   trigger: string | null; livingAlone: string | null; mobility: string | null;
 };
-export type EventRow = { id: number; date: string; kind: string };
+export type EventRow = { id: number; date: string; kind: string; host?: string };
 export type Attendance = { eventId: number; participantId: number; role: string; moodBefore?: number | null; moodAfter?: number | null };
 export type CustomQuestion = { id: number; title: string; type: string; options: string[] };
 export type Answer = { participantId: number; questionId: number; value: string };
 export type Dataset = { events: EventRow[]; participants: Participant[]; attendances: Attendance[]; customQuestions?: CustomQuestion[]; answers?: Answer[] };
-export type Range = { from?: string; to?: string; kind?: string; suppressBelow?: number };
+export type Range = { from?: string; to?: string; kind?: string; host?: string; suppressBelow?: number };
 
 export const HELPER_ROLES = ["準備を手伝った", "担当"];
 export const NON_MEMBER = "入っていない";
@@ -50,7 +50,7 @@ export function buildDashboard(data: Dataset, range: Range) {
   const evById = new Map(data.events.map((e) => [e.id, e]));
   const pById = new Map(data.participants.map((p) => [p.id, p]));
   const inRange = (e: EventRow) =>
-    (!range.from || e.date >= range.from) && (!range.to || e.date <= range.to) && (!range.kind || e.kind === range.kind);
+    (!range.from || e.date >= range.from) && (!range.to || e.date <= range.to) && (!range.kind || e.kind === range.kind) && (!range.host || e.host === range.host);
 
   // 新規判定は全期間の履歴で行う（初めて来た開催）
   const firstDate = new Map<number, string>();

@@ -35,3 +35,18 @@ test("given 外部共有（既定） / when 報告書 / then 5人未満の内訳
   const body = (await (await app().request("/api/admin/report")).json()) as any;
   assert.ok(body.report.ageBands.every((b: any) => b.count === null));
 });
+
+
+test("filter report by SC", async () => {
+  const ev = (await (await post("/api/kiosk/events", { club: "Hounan", kind: "movie" })).json()) as { id: number };
+  await post(`/api/kiosk/events/${ev.id}/register`, { consent: true, name: "Taro", mood: 3 });
+  const body = (await (await app().request("/api/admin/report?suppress=0&host=Hounan")).json()) as any;
+  assert.equal(body.dashboard.kpis.events, 1);
+  assert.equal(body.dashboard.kpis.visits, 1);
+  assert.equal(body.report.monthly.reduce((n: number, m: any) => n + m.visits, 0), 1);
+  assert.deepEqual(body.report.hosts.map((h: any) => h.label), ["Hounan"]);
+  const other = (await (await app().request("/api/admin/report?host=missing")).json()) as any;
+  assert.equal(other.dashboard.kpis.events, 0);
+  assert.equal(other.dashboard.kpis.visits, 0);
+  assert.deepEqual(other.report.hosts, []);
+});

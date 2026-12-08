@@ -56,14 +56,17 @@ function useStored(key: string, initial: string) {
 
 export function Report() {
   const [range, setRange] = useState("all");
+  const [host, setHost] = useState("");
+  const events = useQuery({ queryKey: ["events"], queryFn: () => api<{ host: string }[]>("/api/admin/events") });
+  const hosts = [...new Set((events.data ?? []).map((event) => event.host).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ja"));
   const [share, setShare] = useState(true);
   const [title, setTitle] = useStored("choko-report-title", "地域の居場所づくり 活動報告");
   const [org, setOrg] = useStored("choko-report-org", "");
   const [comment, setComment] = useStored("choko-report-comment", "");
   const r = ranges().find((x) => x.key === range)!;
   const q = useQuery({
-    queryKey: ["report", range, share],
-    queryFn: () => api<Data>(`/api/admin/report?from=${r.from}&to=${r.to}&suppress=${share ? 1 : 0}`),
+    queryKey: ["report", range, share, host],
+    queryFn: () => api<Data>(`/api/admin/report?from=${r.from}&to=${r.to}&suppress=${share ? 1 : 0}&host=${encodeURIComponent(host)}`),
   });
   const d = q.data;
 
@@ -77,6 +80,13 @@ export function Report() {
             <button key={x.key} onClick={() => setRange(x.key)} aria-pressed={range === x.key} className={`px-3 py-1.5 rounded-lg font-bold ${range === x.key ? "bg-navy text-white" : ""}`}>{x.label}</button>
           ))}
         </div>
+        <label className="flex items-center gap-2 font-bold">SC
+          <select aria-label="SC" value={host} onChange={(e) => setHost(e.target.value)} className="rounded-xl border-2 border-line bg-card px-3 py-2">
+            <option value="">すべてのSC</option>
+            {hosts.map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
+        </label>
+        {events.isError && <span role="alert">SC一覧を読み込めませんでした</span>}
         <label className="flex items-center gap-2 rounded-xl border-2 border-line bg-card px-3 py-2 font-bold cursor-pointer">
           <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} className="w-5 h-5" />
           外部共有モード（5人未満を隠す）
@@ -92,13 +102,13 @@ export function Report() {
       {!d ? <p className="text-ink-soft">{q.isError ? "読み込めませんでした" : "読み込み中…"}</p> : d.dashboard.kpis.visits === 0 ? (
         <p className="rounded-2xl bg-card p-8 text-lg">この期間の参加記録はまだありません。</p>
       ) : (
-        <Body d={d} title={title} org={org} share={share} comment={comment} setComment={setComment} />
+        <Body d={d} title={title} org={org} host={host} share={share} comment={comment} setComment={setComment} />
       )}
     </div>
   );
 }
 
-function Body({ d, title, org, share, comment, setComment }: { d: Data; title: string; org: string; share: boolean; comment: string; setComment: (v: string) => void }) {
+function Body({ d, title, org, host, share, comment, setComment }: { d: Data; title: string; org: string; host: string; share: boolean; comment: string; setComment: (v: string) => void }) {
   const k = d.dashboard.kpis;
   const rp = d.report;
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
@@ -117,6 +127,7 @@ function Body({ d, title, org, share, comment, setComment }: { d: Data; title: s
         <header className="border-b-4 border-navy pb-5 mb-6">
           <p className="text-sm font-bold text-ink-soft">{org || "（団体名）"}</p>
           <h1 className="text-4xl font-bold mt-1 leading-tight">{title}</h1>
+          <p className="mt-2 text-lg">対象SC: <b>{host || "すべてのSC"}</b></p>
           <p className="mt-3 text-lg">対象期間: <b>{ymd(rp.period.first)} 〜 {ymd(rp.period.last)}</b>　／　作成日: {ymd(today)}</p>
         </header>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">

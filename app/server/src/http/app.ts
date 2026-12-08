@@ -473,7 +473,7 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
       db.select({ eventId: attendances.eventId, participantId: attendances.participantId, role: attendances.role, moodBefore: attendances.moodBefore, moodAfter: attendances.moodAfter, checkedInAt: attendances.checkedInAt, checkedOutAt: attendances.checkedOutAt }).from(attendances),
     ]);
     const { evs, ps, as } = noDemo(c) ? dropDemo(allEvs, allPs, allAs) : { evs: allEvs, ps: allPs, as: allAs };
-    const range = { from: q.from || undefined, to: q.to || undefined, kind: q.kind || undefined, suppressBelow: q.suppress === "0" ? undefined : 5 };
+    const range = { from: q.from || undefined, to: q.to || undefined, kind: q.kind || undefined, host: q.host || undefined, suppressBelow: q.suppress === "0" ? undefined : 5 };
     const asOf = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
     return c.json({
       dashboard: buildDashboard({ events: evs, participants: ps, attendances: as }, range),
