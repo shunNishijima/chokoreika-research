@@ -1,5 +1,5 @@
 // 報告書 API（/api/admin/report）のテスト
-import { test, before, after } from "node:test";
+import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { createDb, type Db } from "../db/client.js";
 import { createApp } from "./app.js";
@@ -9,8 +9,17 @@ let close: () => Promise<void>;
 const app = (admin = true) => createApp({ db, sessionSecret: "t".repeat(32), kioskOpen: true, authenticateAdmin: async () => (admin ? "admin@example.com" : null) });
 const post = (path: string, body: unknown) => app().request(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
-before(async () => { ({ db, close } = await createDb({ memory: true })); });
-after(async () => close());
+beforeEach(async () => { ({ db, close } = await createDb({ memory: true })); });
+afterEach(async () => close());
+
+async function addVisit(host: string, kind: string, name: string, extra: Record<string, unknown> = {}) {
+  const eventResponse = await post("/api/kiosk/events", { club: host, kind });
+  assert.equal(eventResponse.status, 201);
+  const event = (await eventResponse.json()) as { id: number };
+  const registration = await post(`/api/kiosk/events/${event.id}/register`, { consent: true, name, ...extra });
+  assert.equal(registration.status, 201);
+  return { event, registration: (await registration.json()) as { code: string } };
+}
 
 test("given 管理者でない / when 報告書 / then 401", async () => {
   assert.equal((await app(false).request("/api/admin/report")).status, 401);
@@ -32,7 +41,9 @@ test("given 受付の記録 / when 報告書 / then ダッシュボードの数�
 });
 
 test("given 外部共有（既定） / when 報告書 / then 5人未満の内訳は隠れる", async () => {
+  await addVisit("Hounan", "movie", "Taro", { birthYear: 1945 });
   const body = (await (await app().request("/api/admin/report")).json()) as any;
+  assert.equal(body.report.ageBands.length, 1);
   assert.ok(body.report.ageBands.every((b: any) => b.count === null));
 });
 
