@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api } from "../lib/api";
 import { TownMap, type TownValue } from "./TownMap";
+import { useReportState } from "./reportState";
 
 type Count = { label: string; count: number | null };
 type Group = { label: string; events: number; visits: number; perEvent: number };
@@ -56,13 +57,12 @@ function useStored(key: string, initial: string) {
 
 export function Report() {
   const [range, setRange] = useState("all");
-  const [host, setHost] = useState("");
   const events = useQuery({ queryKey: ["events"], queryFn: () => api<{ host: string }[]>("/api/admin/events") });
   const hosts = [...new Set((events.data ?? []).map((event) => event.host).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ja"));
+  const { host, setHost, comment, setComment } = useReportState(events.data ? hosts : undefined, events.isSuccess && !events.isFetching);
   const [share, setShare] = useState(true);
   const [title, setTitle] = useStored("choko-report-title", "地域の居場所づくり 活動報告");
   const [org, setOrg] = useStored("choko-report-org", "");
-  const [comment, setComment] = useStored("choko-report-comment", "");
   const r = ranges().find((x) => x.key === range)!;
   const q = useQuery({
     queryKey: ["report", range, share, host],
