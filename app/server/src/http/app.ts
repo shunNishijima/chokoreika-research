@@ -5,7 +5,7 @@ import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { and, asc, desc, eq, gte, inArray, isNull, like, max, ne, notLike, or } from "drizzle-orm";
 import type { Db } from "../db/client.js";
-import { answers, attendances, events, options, participants, questions, settings } from "../db/schema.js";
+import { answers, attendances, clubActivities, events, options, participants, questions, settings } from "../db/schema.js";
 import { BUILTIN_QUESTIONS, resolveOptions } from "../domain/questions.js";
 import { buildDashboard, nextCode } from "../domain/metrics.js";
 import { buildReport } from "../domain/report.js";
@@ -135,6 +135,27 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
   app.get("/api/kiosk/clubs", async (c) => {
     if (!(await isDevice(c))) return c.json({ error: "unauthorized" }, 401);
     return c.json((await optionLists()).club);
+  });
+
+  // Activity names are saved per club and shared across kiosk devices.
+  app.get("/api/kiosk/activities", async (c) => {
+    if (!(await isDevice(c))) return c.json({ error: "unauthorized" }, 401);
+    const club = z.string().trim().min(1).max(40).safeParse(c.req.query("club"));
+    if (!club.success) return c.json({ error: "invalid" }, 400);
+    const [rows, historical] = await Promise.all([
+      db.select({ name: clubActivities.name }).from(clubActivities)
+        .where(eq(clubActivities.club, club.data)).orderBy(asc(clubActivities.id)),
+      db.selectDistinct({ name: events.kind }).from(events).where(eq(events.host, club.data)).orderBy(asc(events.kind)),
+    ]);
+    return c.json([...new Set([...rows, ...historical].map((row) => row.name))]);
+  });
+
+  app.post("/api/kiosk/activities", async (c) => {
+    if (!kioskOpen) return c.json({ error: "unauthorized" }, 401);
+    const body = z.object({ club: z.string().trim().min(1).max(40), name: z.string().trim().min(1).max(40) }).safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: "invalid" }, 400);
+    await db.insert(clubActivities).values(body.data).onConflictDoNothing();
+    return c.json({ name: body.data.name }, 201);
   });
 
   app.get("/api/kiosk/events", async (c) => {
@@ -452,7 +473,7 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
   adminApi.get("/dashboard", async (c) => {
     const q = c.req.query();
     const [allEvs, allPs, allAs] = await Promise.all([
-      db.select({ id: events.id, date: events.date, kind: events.kind, place: events.place, isTest: events.isTest }).from(events),
+      db.select({ id: events.id, date: events.date, kind: events.kind, host: events.host, place: events.place, isTest: events.isTest }).from(events),
       db.select().from(participants),
       db.select({ eventId: attendances.eventId, participantId: attendances.participantId, role: attendances.role, moodBefore: attendances.moodBefore, moodAfter: attendances.moodAfter }).from(attendances),
     ]);
@@ -461,7 +482,7 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
     const allAns = await db.select({ participantId: answers.participantId, questionId: answers.questionId, value: answers.value }).from(answers);
     const { evs, ps, as, pIds } = noDemo(c) ? dropDemo(allEvs, allPs, allAs) : { evs: allEvs, ps: allPs, as: allAs, pIds: null };
     const ans = pIds ? allAns.filter((a) => pIds.has(a.participantId)) : allAns;
-    return c.json(buildDashboard({ events: evs, participants: ps, attendances: as, customQuestions, answers: ans }, { from: q.from || undefined, to: q.to || undefined, kind: q.kind || undefined, suppressBelow: q.suppress === "1" ? 5 : undefined }));
+    return c.json(buildDashboard({ events: evs, participants: ps, attendances: as, customQuestions, answers: ans }, { from: q.from || undefined, to: q.to || undefined, kind: q.kind || undefined, host: q.host || undefined, suppressBelow: q.suppress === "1" ? 5 : undefined }));
   });
 
   // 報告書（行政・協賛企業向け）。既定は外部共有（5人未満を隠す）
@@ -473,7 +494,7 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
       db.select({ eventId: attendances.eventId, participantId: attendances.participantId, role: attendances.role, moodBefore: attendances.moodBefore, moodAfter: attendances.moodAfter, checkedInAt: attendances.checkedInAt, checkedOutAt: attendances.checkedOutAt }).from(attendances),
     ]);
     const { evs, ps, as } = noDemo(c) ? dropDemo(allEvs, allPs, allAs) : { evs: allEvs, ps: allPs, as: allAs };
-    const range = { from: q.from || undefined, to: q.to || undefined, kind: q.kind || undefined, suppressBelow: q.suppress === "0" ? undefined : 5 };
+    const range = { from: q.from || undefined, to: q.to || undefined, kind: q.kind || undefined, host: q.host || undefined, suppressBelow: q.suppress === "0" ? undefined : 5 };
     const asOf = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
     return c.json({
       dashboard: buildDashboard({ events: evs, participants: ps, attendances: as }, range),

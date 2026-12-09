@@ -1,7 +1,7 @@
 // iPad の受付画面。運営のシニアが操作する前提で、大きな文字・1画面1つのこと・いつでも戻れる作り。
 // 流れ: 端末の登録（初回のみ）→ 老人会を選ぶ → イベントを開く → ようこそ（今の気持ち）→ はじめて / 2回目以降 → 受付 → 退出
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { api, ApiError, jpDate, type Choices, type EventInfo } from "../lib/api";
 import { CardIcon, CheckIcon, SparkIcon, SpeakerIcon } from "./icons";
@@ -84,8 +84,8 @@ function Center({ children }: { children: React.ReactNode }) {
   return <main className="min-h-full grid place-items-center p-8 text-center screen-in"><div>{children}</div></main>;
 }
 
-function BigBack({ onClick, label = "← 戻る" }: { onClick: () => void; label?: string }) {
-  return <button onClick={onClick} className="rounded-2xl border-4 border-line bg-card text-3xl font-bold px-10 min-h-24">{label}</button>;
+function BigBack({ onClick, label = "← 戻る", disabled = false }: { onClick: () => void; label?: string; disabled?: boolean }) {
+  return <button onClick={onClick} disabled={disabled} className="rounded-2xl border-4 border-line bg-card text-3xl font-bold px-10 min-h-24 disabled:opacity-40">{label}</button>;
 }
 
 // ---------- 運営: 端末の登録 ----------
@@ -116,11 +116,33 @@ export function DeviceSetup({ onDone }: { onDone: () => void }) {
 // ---------- 運営: 老人会と会の種類を入れて始める（試用モード） ----------
 const KINDS = ["朝ご飯会", "映画会", "ご飯会", "その他"];
 
-function StartEvent({ clubs, onOpen }: { clubs: string[]; onOpen: (id: number) => void }) {
-  const [step, setStep] = useState<"club" | "typing" | "kind" | "next">("club");
+export function StartEvent({ clubs, onOpen }: { clubs: string[]; onOpen: (id: number) => void }) {
+  const [step, setStep] = useState<"club" | "typing" | "kind" | "typingKind" | "next">("club");
   const [club, setClub] = useState("");
   const [typed, setTyped] = useState("");
   const [kind, setKind] = useState("");
+  const [typedKind, setTypedKind] = useState("");
+  const qc = useQueryClient();
+  const activities = useQuery({
+    queryKey: ["kiosk-activities", club],
+    queryFn: () => api<string[]>(`/api/kiosk/activities?club=${encodeURIComponent(club)}`),
+    enabled: !!club,
+  });
+  const activityNames = [...KINDS, ...(activities.data ?? []).filter((name) => !KINDS.includes(name))];
+  const addActivity = async () => {
+    const name = typedKind.trim();
+    if (!name || busy) return;
+    setBusy(true);
+    setMsg("");
+    try {
+      await api("/api/kiosk/activities", { method: "POST", body: JSON.stringify({ club, name }) });
+      await qc.invalidateQueries({ queryKey: ["kiosk-activities", club] });
+      setKind(name);
+      setStep("next");
+    } catch {
+      setMsg("活動名を保存できませんでした。もう一度押してください。");
+    } finally { setBusy(false); }
+  };
   const [next, setNext] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -167,11 +189,23 @@ function StartEvent({ clubs, onOpen }: { clubs: string[]; onOpen: (id: number) =
         <>
           <Head n={2} title={`${club}の、何の会ですか？`} />
           <div className="grid gap-5 grid-cols-2">
-            {KINDS.map((k) => (
+            {activityNames.map((k) => (
               <button key={k} onClick={() => { setKind(k); setStep("next"); }} className="rounded-3xl bg-card border-4 border-navy min-h-36 text-5xl font-bold shadow-md active:scale-[.98] transition">{k}</button>
             ))}
+            <button onClick={() => { setTypedKind(""); setMsg(""); setStep("typingKind"); }} className="rounded-3xl bg-card border-4 border-dashed border-line min-h-36 text-3xl font-bold active:scale-[.98] transition">＋ 活動名を入れる</button>
           </div>
+          {activities.isError && <p role="alert" className="mt-5 text-2xl font-bold text-alert">追加した活動を読み込めませんでした。</p>}
           <div className="mt-auto pt-10"><BigBack onClick={() => setStep("club")} /></div>
+        </>
+      )}
+      {step === "typingKind" && (
+        <>
+          <Head n={2} title="活動名を入れてください" />
+          <input value={typedKind} onChange={(e) => setTypedKind(e.target.value)} maxLength={40} autoFocus aria-label="活動名" placeholder="例: 体操教室"
+            className="w-full text-5xl rounded-2xl border-4 border-navy bg-card px-6 py-6" />
+          <button onClick={addActivity} disabled={!typedKind.trim() || busy} className="mt-6 rounded-2xl bg-navy text-white text-4xl font-bold min-h-28 disabled:opacity-40">次へ</button>
+          {msg && <p role="alert" className="mt-5 text-2xl font-bold text-alert">{msg}</p>}
+          <div className="mt-auto pt-10"><BigBack onClick={() => setStep("kind")} disabled={busy} /></div>
         </>
       )}
       {step === "next" && (

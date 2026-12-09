@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api } from "../lib/api";
 import { TownMap, type TownValue } from "./TownMap";
+import { useReportState } from "./reportState";
 
 type Count = { label: string; count: number | null };
 type Group = { label: string; events: number; visits: number; perEvent: number };
@@ -56,14 +57,16 @@ function useStored(key: string, initial: string) {
 
 export function Report() {
   const [range, setRange] = useState("all");
+  const events = useQuery({ queryKey: ["events"], queryFn: () => api<{ host: string }[]>("/api/admin/events") });
+  const hosts = [...new Set((events.data ?? []).map((event) => event.host).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ja"));
+  const { host, setHost, comment, setComment } = useReportState(events.data ? hosts : undefined, events.isSuccess && !events.isFetching);
   const [share, setShare] = useState(true);
   const [title, setTitle] = useStored("choko-report-title", "地域の居場所づくり 活動報告");
   const [org, setOrg] = useStored("choko-report-org", "");
-  const [comment, setComment] = useStored("choko-report-comment", "");
   const r = ranges().find((x) => x.key === range)!;
   const q = useQuery({
-    queryKey: ["report", range, share],
-    queryFn: () => api<Data>(`/api/admin/report?from=${r.from}&to=${r.to}&suppress=${share ? 1 : 0}`),
+    queryKey: ["report", range, share, host],
+    queryFn: () => api<Data>(`/api/admin/report?from=${r.from}&to=${r.to}&suppress=${share ? 1 : 0}&host=${encodeURIComponent(host)}`),
   });
   const d = q.data;
 
@@ -77,6 +80,13 @@ export function Report() {
             <button key={x.key} onClick={() => setRange(x.key)} aria-pressed={range === x.key} className={`px-3 py-1.5 rounded-lg font-bold ${range === x.key ? "bg-navy text-white" : ""}`}>{x.label}</button>
           ))}
         </div>
+        <label className="flex items-center gap-2 font-bold">SC
+          <select aria-label="SC" value={host} onChange={(e) => setHost(e.target.value)} className="rounded-xl border-2 border-line bg-card px-3 py-2">
+            <option value="">すべてのSC</option>
+            {hosts.map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
+        </label>
+        {events.isError && <span role="alert">SC一覧を読み込めませんでした</span>}
         <label className="flex items-center gap-2 rounded-xl border-2 border-line bg-card px-3 py-2 font-bold cursor-pointer">
           <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} className="w-5 h-5" />
           外部共有モード（5人未満を隠す）
@@ -92,13 +102,13 @@ export function Report() {
       {!d ? <p className="text-ink-soft">{q.isError ? "読み込めませんでした" : "読み込み中…"}</p> : d.dashboard.kpis.visits === 0 ? (
         <p className="rounded-2xl bg-card p-8 text-lg">この期間の参加記録はまだありません。</p>
       ) : (
-        <Body d={d} title={title} org={org} share={share} comment={comment} setComment={setComment} />
+        <Body d={d} title={title} org={org} host={host} share={share} comment={comment} setComment={setComment} />
       )}
     </div>
   );
 }
 
-function Body({ d, title, org, share, comment, setComment }: { d: Data; title: string; org: string; share: boolean; comment: string; setComment: (v: string) => void }) {
+function Body({ d, title, org, host, share, comment, setComment }: { d: Data; title: string; org: string; host: string; share: boolean; comment: string; setComment: (v: string) => void }) {
   const k = d.dashboard.kpis;
   const rp = d.report;
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
@@ -117,6 +127,7 @@ function Body({ d, title, org, share, comment, setComment }: { d: Data; title: s
         <header className="border-b-4 border-navy pb-5 mb-6">
           <p className="text-sm font-bold text-ink-soft">{org || "（団体名）"}</p>
           <h1 className="text-4xl font-bold mt-1 leading-tight">{title}</h1>
+          <p className="mt-2 text-lg">対象SC: <b>{host || "すべてのSC"}</b></p>
           <p className="mt-3 text-lg">対象期間: <b>{ymd(rp.period.first)} 〜 {ymd(rp.period.last)}</b>　／　作成日: {ymd(today)}</p>
         </header>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -232,7 +243,7 @@ function Body({ d, title, org, share, comment, setComment }: { d: Data; title: s
         <Sec title="数字の出し方と個人情報の扱い">
           <dl className="grid md:grid-cols-[12rem_1fr] gap-x-6 gap-y-3 text-base leading-relaxed">
             <dt className="font-bold">延べ参加・実人数</dt><dd>延べ参加は受付の回数の合計、実人数は期間中に1回以上来た人の数です。受付の ID（4けたの番号）で同じ人を数えています。</dd>
-            <dt className="font-bold">はじめて来た人</dt><dd>これまでの記録の中で、はじめて受付をした人です。</dd>
+            <dt className="font-bold">はじめて来た人</dt><dd>{host ? "このSCでの参加が期間中に初めてだった人です。他のSCへの参加経験は問いません。" : "全SCの記録の中で、期間中に初めて参加した人です。"}判定には期間前の履歴も含めます。</dd>
             <dt className="font-bold">もう一度来た人の割合</dt><dd>期間中にはじめて来た人のうち、その後にもう一度来た人の割合です。期間の終わりごろにはじめて来た人は、まだ次の会がないため低めに出ます。</dd>
             <dt className="font-bold">滞在時間</dt><dd>入室から退出までの時間です。退出を記録した参加だけで出し、5分未満（押し間違い）と12時間を超えるもの（退出の押し忘れ）は除いています。</dd>
             <dt className="font-bold">年齢層</dt><dd>生まれ年（昭和○年）から計算しています。誕生日前の人は1歳多く数えることがあります。区分は前期高齢者（65〜74歳）・後期高齢者（75歳以上）に合わせています。</dd>

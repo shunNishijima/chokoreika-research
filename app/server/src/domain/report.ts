@@ -5,7 +5,7 @@ export type ReportData = {
   participants: { id: number; consent: boolean; ageGroup: string | null; birthYear: number | null; gender: string | null }[];
   attendances: { eventId: number; participantId: number; checkedInAt: string | Date; checkedOutAt: string | Date | null }[];
 };
-export type ReportRange = { asOf: string; from?: string; to?: string; kind?: string; suppressBelow?: number };
+export type ReportRange = { asOf: string; from?: string; to?: string; kind?: string; host?: string; suppressBelow?: number };
 
 // 国の集計（前期・後期高齢者）に合わせた区分。受付の「年代」の選択肢と同じ文字列にする
 export const AGE_BANDS = ["65歳未満", "65〜74歳", "75〜84歳", "85歳以上"] as const;
@@ -25,8 +25,8 @@ export function ageBand(birthYear: number, asOfYear: number): string {
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 export function buildReport(data: ReportData, range: ReportRange) {
-  const inRange = (e: { date: string; kind: string }) =>
-    (!range.from || e.date >= range.from) && (!range.to || e.date <= range.to) && (!range.kind || e.kind === range.kind);
+  const inRange = (e: { date: string; kind: string; host: string }) =>
+    (!range.from || e.date >= range.from) && (!range.to || e.date <= range.to) && (!range.kind || e.kind === range.kind) && (!range.host || e.host === range.host);
   const evById = new Map(data.events.map((e) => [e.id, e]));
   const events = data.events.filter(inRange).sort((a, b) => a.date.localeCompare(b.date));
   const rows = data.attendances.map((a) => ({ ...a, event: evById.get(a.eventId)! })).filter((a) => a.event && inRange(a.event));
@@ -36,7 +36,7 @@ export function buildReport(data: ReportData, range: ReportRange) {
   const firstDate = new Map<number, string>();
   for (const a of data.attendances) {
     const e = evById.get(a.eventId);
-    if (!e) continue;
+    if (!e || (range.host && e.host !== range.host)) continue;
     const prev = firstDate.get(a.participantId);
     if (!prev || e.date < prev) firstDate.set(a.participantId, e.date);
   }
@@ -68,7 +68,7 @@ export function buildReport(data: ReportData, range: ReportRange) {
   const newcomerIds = ids.filter((id) => rows.some((r) => r.participantId === id && firstDate.get(id) === r.event.date));
   const returned = newcomerIds.filter((id) => data.attendances.some((a) => {
     const e = evById.get(a.eventId);
-    return a.participantId === id && e && e.date > firstDate.get(id)!;
+    return a.participantId === id && e && (!range.host || e.host === range.host) && e.date > firstDate.get(id)!;
   }));
   const comeback = { newcomers: newcomerIds.length, returned: returned.length, rate: newcomerIds.length ? returned.length / newcomerIds.length : 0 };
 

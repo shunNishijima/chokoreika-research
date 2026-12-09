@@ -1,9 +1,10 @@
 // ダッシュボード: 主要な数字、開催ごとの推移、地域の活性度ヒートマップ（軸を切り替え）、属性の内訳。
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, jpDate } from "../lib/api";
 import { TownMap, type TownValue } from "./TownMap";
+import { useSelectedHost } from "./reportState";
 
 type Cell = { visits: number | null; uniques: number | null; newcomers: number | null; helpers: number | null; avgVisits: number | null; suppressed: boolean };
 type Dash = {
@@ -47,12 +48,21 @@ function ranges() {
 export function Dashboard() {
   const [range, setRange] = useState("all");
   const [kind, setKind] = useState("");
+  const events = useQuery({ queryKey: ["events"], queryFn: () => api<{ host: string; kind: string }[]>("/api/admin/events") });
+  const hosts = [...new Set((events.data ?? []).map((event) => event.host).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ja"));
+  const { host, setHost } = useSelectedHost(events.data ? hosts : undefined, events.isSuccess && !events.isFetching);
+  const defaultKinds = ["朝ご飯会", "映画会", "ご飯会", "その他"];
+  const extraKinds = [...new Set((events.data ?? []).filter((event) => !host || event.host === host).map((event) => event.kind).filter((name) => name && !defaultKinds.includes(name)))].sort((a, b) => a.localeCompare(b, "ja"));
+  const kinds = [...defaultKinds, ...extraKinds];
+  useEffect(() => {
+    if (events.isSuccess && !events.isFetching && kind && !kinds.includes(kind)) setKind("");
+  }, [kind, host, events.data, events.isSuccess, events.isFetching]);
   const [suppress, setSuppress] = useState(false);
   const [metric, setMetric] = useState<MetricKey>("visits");
   const r = ranges().find((x) => x.key === range)!;
   const q = useQuery({
-    queryKey: ["dash", range, kind, suppress],
-    queryFn: () => api<Dash>(`/api/admin/dashboard?from=${r.from}&to=${r.to}&kind=${encodeURIComponent(kind)}&suppress=${suppress ? 1 : 0}`),
+    queryKey: ["dash", range, kind, suppress, host],
+    queryFn: () => api<Dash>(`/api/admin/dashboard?from=${r.from}&to=${r.to}&kind=${encodeURIComponent(kind)}&suppress=${suppress ? 1 : 0}&host=${encodeURIComponent(host)}`),
   });
   const d = q.data;
 
@@ -62,8 +72,15 @@ export function Dashboard() {
         <h1 className="text-2xl font-bold mr-4">ダッシュボード</h1>
         <Seg value={range} onChange={setRange} items={ranges().map((x) => [x.key, x.label])} />
         <select value={kind} onChange={(e) => setKind(e.target.value)} className="rounded-xl border-2 border-line bg-card px-3 py-2 font-bold">
-          <option value="">すべての会</option><option>朝ご飯会</option><option>映画会</option><option>ご飯会</option><option>その他</option>
+          <option value="">すべての会</option>{kinds.map((name) => <option key={name} value={name}>{name}</option>)}
         </select>
+        <label className="flex items-center gap-2 font-bold">SC
+          <select aria-label="SC" value={host} onChange={(e) => setHost(e.target.value)} className="rounded-xl border-2 border-line bg-card px-3 py-2">
+            <option value="">すべてのSC</option>
+            {hosts.map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
+        </label>
+        {events.isError && <span role="alert">SC一覧を読み込めませんでした</span>}
         <label className="flex items-center gap-2 rounded-xl border-2 border-line bg-card px-3 py-2 font-bold cursor-pointer">
           <input type="checkbox" checked={suppress} onChange={(e) => setSuppress(e.target.checked)} className="w-5 h-5" />
           外部共有モード（5人未満を隠す）
@@ -71,6 +88,7 @@ export function Dashboard() {
         <button onClick={() => window.print()} className="ml-auto rounded-xl bg-navy text-white font-bold px-4 py-2">印刷・PDF</button>
       </div>
 
+      <p className="hidden print:block">対象SC: {host || "すべてのSC"}</p>
       {!d ? <p className="text-ink-soft">{q.isError ? "読み込めませんでした" : "読み込み中…"}</p> : d.kpis.visits === 0 ? (
         <p className="rounded-2xl bg-card p-8 text-lg">この条件の参加記録はまだありません。「開催」から会を作り、iPad で受付をすると数字が出ます。</p>
       ) : (
