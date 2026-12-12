@@ -1,6 +1,8 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { eq } from "drizzle-orm";
 import { createDb, type Db } from "../db/client.js";
+import { participants } from "../db/schema.js";
 import { createApp } from "./app.js";
 
 let db: Db;
@@ -60,7 +62,7 @@ test("given 登録済みの端末 / when 老人会を選んでイベントを開
   assert.equal(s.body.event.kioskToken, undefined);
 });
 
-test("given 初めての人 / when 名前・気持ち付きで登録 / then IDが振られ、来たときの気持ちが記録される", async () => {
+test("given 初めての人 / when 名前・気持ち付きで登録 / then IDが振られ、名前は DB に保存され、管理APIには名前を出さず来たときの気持ちが記録される", async () => {
   const ev = await newEvent();
   const reg = await json(await post(`/api/kiosk/events/${ev.id}/register`, { consent: true, name: "山田 花子", club: "みゆき会", town: "A町", trigger: "チラシ", mood: 4 }));
   assert.equal(reg.status, 201);
@@ -68,8 +70,10 @@ test("given 初めての人 / when 名前・気持ち付きで登録 / then ID�
   assert.equal(reg.body.name, "山田 花子");
   const detail = await json(await app().request(`/api/admin/events/${ev.id}`, { headers: admin }));
   const a = detail.body.attendances.find((x: any) => x.code === reg.body.code);
-  assert.equal(a.name, "山田 花子");
+  assert.equal("name" in a, false);
   assert.equal(a.moodBefore, 4);
+  const [saved] = await db.select().from(participants).where(eq(participants.code, reg.body.code));
+  assert.equal(saved.name, "山田 花子");
 });
 
 test("given 前回登録した人 / when 次の回にIDで入る / then 名前で迎えられ、同じ回にもう一度入ると already", async () => {
@@ -114,8 +118,9 @@ test("given 同意しない / when 名前付きで登録 / then 名前も属性�
   assert.equal(reg.body.name, null);
   const list = await json(await app().request("/api/admin/participants", { headers: admin }));
   const p = list.body.find((x: any) => x.code === reg.body.code);
-  assert.equal(p.name, null);
   assert.equal(p.town, null);
+  const [saved] = await db.select().from(participants).where(eq(participants.code, reg.body.code));
+  assert.equal(saved.name, null);
 });
 
 test("given 選択肢にない値や範囲外の気持ち / when 登録 / then 400", async () => {

@@ -6,6 +6,7 @@ import { createApp } from "./app.js";
 
 let db: Db;
 let close: () => Promise<void>;
+let realCode: string; // 実データの参加者（本物 一郎）の ID。管理 API は名前を返さないので ID で見分ける
 const app = () => createApp({ db, sessionSecret: "t".repeat(32), kioskOpen: true, authenticateAdmin: async (c) => (c.req.header("x-test-admin") === "ok" ? "admin" : null) });
 const admin = { "x-test-admin": "ok", "content-type": "application/json" };
 const req = async (path: string, method = "GET", body?: unknown, headers: Record<string, string> = admin) => {
@@ -22,7 +23,7 @@ test("given 管理者でない / when デモデータを入れる / then 401", a
 
 test("given 実データが1件 / when デモデータを入れる / then ダッシュボードに複数の会・市町村・気持ちの変化が出る", async () => {
   const ev = await req("/api/kiosk/events", "POST", { club: "みゆき会", kind: "朝ご飯会" });
-  await req(`/api/kiosk/events/${ev.body.id}/register`, "POST", { consent: true, name: "本物 一郎", town: "豊中市" });
+  realCode = (await req(`/api/kiosk/events/${ev.body.id}/register`, "POST", { consent: true, name: "本物 一郎", town: "豊中市" })).body.code;
   const r = await req("/api/admin/demo", "POST", {});
   assert.equal(r.status, 201);
   assert.ok(r.body.participants >= 60);
@@ -49,7 +50,7 @@ test("given デモデータと実データ / when デモを含めないでダッ
 });
 
 test("given デモデータと実データ / when demo=0 で一覧・報告書・CSV / then どれも実データだけ", async () => {
-  assert.deepEqual((await req("/api/admin/participants?demo=0")).body.map((p: any) => p.name), ["本物 一郎"]);
+  assert.deepEqual((await req("/api/admin/participants?demo=0")).body.map((p: any) => p.code), [realCode]);
   assert.equal((await req("/api/admin/events?demo=0")).body.length, 1);
   assert.equal((await req("/api/admin/report?demo=0")).body.dashboard.kpis.events, 1);
   const csvRows = async (name: string) => (await (await app().request(`/api/admin/export/${name}?demo=0`, { headers: admin })).text()).trim().split("\n").length - 1;
@@ -64,7 +65,7 @@ test("given デモデータと実データ / when デモデータを消す / the
   const r = await req("/api/admin/demo", "DELETE");
   assert.equal(r.status, 200);
   const ps = (await req("/api/admin/participants")).body;
-  assert.deepEqual(ps.map((p: any) => p.name), ["本物 一郎"]);
+  assert.deepEqual(ps.map((p: any) => p.code), [realCode]);
   const evs = (await req("/api/admin/events")).body;
   assert.equal(evs.length, 1);
   assert.equal((await req("/api/admin/demo")).body.present, false);
@@ -82,13 +83,13 @@ test("given 実データの会と参加者 / when テストの印を付けて de
   assert.equal(patched.status, 200);
   assert.equal(patched.body.place, "公民館"); // 印だけ変え、ほかの欄は消さない
   assert.equal(patched.body.host, "みゆき会");
-  const names = (await req("/api/admin/participants?demo=0")).body.map((p: any) => p.name);
-  assert.ok(names.includes("本物 二郎") && !names.includes("試し 三郎"));
+  const codes = (await req("/api/admin/participants?demo=0")).body.map((p: any) => p.code);
+  assert.ok(codes.includes(a.body.code) && !codes.includes(b.body.code));
   assert.deepEqual((await req("/api/admin/events?demo=0")).body.map((e: any) => e.id), [real.body.id]);
   assert.equal((await req("/api/admin/dashboard?demo=0")).body.kpis.visits, 2); // 前のテストの本物 一郎 + 本物 二郎
   const csv = await (await app().request("/api/admin/export/attendances.csv?demo=0", { headers: admin })).text();
   assert.ok(csv.includes(a.body.code) && !csv.includes(b.body.code));
   assert.equal((await req("/api/admin/participants")).body.find((p: any) => p.code === b.body.code).isTest, true);
   await req(`/api/admin/participants/${b.body.code}`, "PATCH", { isTest: false });
-  assert.ok((await req("/api/admin/participants?demo=0")).body.some((p: any) => p.name === "試し 三郎"));
+  assert.ok((await req("/api/admin/participants?demo=0")).body.some((p: any) => p.code === b.body.code));
 });
