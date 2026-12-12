@@ -11,7 +11,7 @@
   - 先に確かめること（Red）: `schema.ts` に列を1つ足して migration を生成しない状態で、検出コマンドが失敗すること。戻すと通ること
   - 実装: `ci.yml` の `check` に `db:generate` と `git status --porcelain -- server/drizzle` による検出を足す
   - 完了条件: 上の Red / Green を手元で確かめ、PR で `check` が緑
-- [ ] **3. `deploy.yml` から `ci.yml` を呼ぶ**
+- [x] **3. `deploy.yml` から `ci.yml` を呼ぶ**
   - 実装: `test` ジョブを `uses: ./.github/workflows/ci.yml` に置き換え、デプロイ2ジョブの `needs` を合わせる
   - 完了条件: ワークフローの構文が正しい（PR 上で `ci.yml` が読み込まれる）。マージ後の `deploy` が成功する
 - [ ] **4. `AGENTS.md` と `dev-rules/index.html` を更新する**
