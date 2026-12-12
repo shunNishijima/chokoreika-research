@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>受付アプリ 開発運用ルール</title>
+<meta name="description" content="朝ご飯会 受付アプリの開発運用ルール。Issue から worktree・SSOT/GAP/TASKS・TDD・マージまでの流れ、Clean Architecture、DB、コミットと PR、守ること、AI エージェントの役割。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* design/index.html と同じトークン。1カラムの読み物 + 手順の流れ図 + チェックリスト */
+:root{
+  --bg:#f7f6f2; --surface:#ffffff; --surface2:#f0eee8; --text:#1f2328; --muted:#5b6169; --border:#d9d6cd;
+  --accent:#2b4c7e; --hub-bg:#eef2f8; --labor:#C25A00; --none:#C0292B; --ok:#1d6b46;
+  --badge-bg:#ece9df; --badge-text:#4a4f56; --snip-bg:#fff3d6; --snip-text:#7a5300; --tbd-bg:#fde4e4; --tbd-text:#8a1c1c;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#15171a; --surface:#1e2125; --surface2:#262a2f; --text:#e6e6e3; --muted:#a3a8ae; --border:#3a3f45;
+    --accent:#8fb0e0; --hub-bg:#22304a; --labor:#F0A040; --none:#FF6B6B; --ok:#6fd3a0;
+    --badge-bg:#2c3036; --badge-text:#c9ccd0; --snip-bg:#3d3215; --snip-text:#f2cf7a; --tbd-bg:#4a2222; --tbd-text:#ffb3b3;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#15171a; --surface:#1e2125; --surface2:#262a2f; --text:#e6e6e3; --muted:#a3a8ae; --border:#3a3f45;
+  --accent:#8fb0e0; --hub-bg:#22304a; --labor:#F0A040; --none:#FF6B6B; --ok:#6fd3a0;
+  --badge-bg:#2c3036; --badge-text:#c9ccd0; --snip-bg:#3d3215; --snip-text:#f2cf7a; --tbd-bg:#4a2222; --tbd-text:#ffb3b3;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans JP","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;line-height:1.75;font-size:16px;overflow-x:hidden}
+a{color:var(--accent);word-break:break-all}
+a:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1040px;margin:0 auto;padding-inline:16px}
+header.hero{padding-block:32px 20px;border-bottom:1px solid var(--border)}
+.hero h1{font-size:clamp(1.4rem,4.5vw,2rem);line-height:1.35;margin:0 0 6px;text-wrap:balance}
+.hero .sub{color:var(--muted);margin:0 0 14px}
+.back{display:inline-block;font-size:.88rem;margin-bottom:10px}
+.lead{background:var(--surface);border-left:4px solid var(--accent);padding:12px 14px;margin:0;border-radius:4px}
+nav.toc{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+nav.toc a{font-size:.85rem;padding:3px 10px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text);text-decoration:none;word-break:normal;white-space:nowrap}
+section{padding-block:28px;border-bottom:1px solid var(--border);scroll-margin-top:8px}
+h2{font-size:1.3rem;margin:0 0 12px;text-wrap:balance}
+h3{font-size:1.05rem;margin:20px 0 6px}
+p{margin:0 0 10px}
+ul,ol{padding-left:1.3em;margin:0 0 10px}
+li{margin-bottom:3px}
+.muted{color:var(--muted)}
+.small{font-size:.88rem}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.86em;background:var(--surface2);padding:1px 5px;border-radius:4px;word-break:break-all}
+pre{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 14px;overflow-x:auto;margin:0 0 12px;font-size:.86rem;line-height:1.6}
+pre code{background:none;padding:0;word-break:normal}
+.badge{display:inline-block;font-size:.72rem;line-height:1.5;padding:0 7px;border-radius:3px;margin-right:4px;vertical-align:1px;white-space:nowrap}
+.b-tbd{background:var(--tbd-bg);color:var(--tbd-text)}
+.b-wip{background:var(--snip-bg);color:var(--snip-text)}
+.b-ok{background:var(--badge-bg);color:var(--badge-text)}
+.warn{background:var(--tbd-bg);color:var(--tbd-text);border-radius:8px;padding:12px 14px;margin:0 0 14px}
+.warn b{color:inherit}
+.note{background:var(--snip-bg);color:var(--snip-text);border-radius:8px;padding:10px 14px;margin:0 0 14px}
+.tbl{overflow-x:auto;margin:0 0 12px}
+table{border-collapse:collapse;width:100%;min-width:560px;background:var(--surface);font-size:.92rem}
+th,td{border:1px solid var(--border);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--surface2);font-weight:700;white-space:nowrap}
+
+/* 作業の流れ: 実際の順序なので番号を振る。最後の段は本番に出る */
+ol.flow{list-style:none;padding:0;margin:0 0 14px;display:grid;gap:8px;grid-template-columns:1fr;counter-reset:step}
+@media (min-width:560px){ol.flow{grid-template-columns:repeat(2,1fr)}}
+@media (min-width:860px){ol.flow{grid-template-columns:repeat(4,1fr)}}
+ol.flow li{counter-increment:step;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin:0;min-width:0;font-size:.9rem;line-height:1.55}
+ol.flow li::before{content:counter(step);display:inline-grid;place-items:center;width:1.6em;height:1.6em;border-radius:50%;background:var(--hub-bg);color:var(--accent);font-weight:700;font-size:.82rem;margin-right:6px}
+ol.flow li b{display:inline}
+ol.flow li span{display:block;color:var(--muted);font-size:.82rem;margin-top:4px}
+ol.flow li.prod{border-color:var(--labor)}
+ol.flow li.prod::before{background:var(--labor);color:var(--surface)}
+
+/* やること: 段階ごとのチェックリスト（チェックは記録しない。読みながら使う） */
+.phases{display:grid;gap:12px;grid-template-columns:1fr}
+@media (min-width:760px){.phases{grid-template-columns:repeat(2,1fr)}}
+.phase{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 14px;min-width:0}
+.phase h3{margin:0 0 8px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.phase h3 small{font-weight:400;color:var(--muted);font-size:.8rem}
+ul.check{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+ul.check li{margin:0}
+ul.check label{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:start;cursor:pointer;font-size:.93rem;line-height:1.6}
+ul.check input{margin-top:.35em;width:1.05em;height:1.05em;accent-color:var(--accent)}
+ul.check input:checked + span{color:var(--muted);text-decoration:line-through}
+
+.cols{display:grid;gap:12px;grid-template-columns:1fr}
+@media (min-width:760px){.cols{grid-template-columns:repeat(2,1fr)}}
+.box{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 14px;min-width:0}
+.box h3{margin-top:0}
+.box.stop{border-color:var(--none)}
+.box.stop h3{color:var(--none)}
+@media (min-width:860px){.cols.three{grid-template-columns:repeat(3,1fr)}}
+.box.go{border-color:var(--ok)}
+.box.go h3{color:var(--ok)}
+
+/* SSOT → GAP → TASKS: 書く順に並べる */
+ol.docs{list-style:none;padding:0;margin:0 0 14px;display:grid;gap:8px;grid-template-columns:1fr}
+@media (min-width:760px){ol.docs{grid-template-columns:repeat(3,1fr)}}
+ol.docs>li{background:var(--surface);border:1px solid var(--border);border-top:4px solid var(--accent);border-radius:8px;padding:10px 12px;margin:0;min-width:0;font-size:.92rem;line-height:1.6}
+ol.docs>li>b{display:block;font-size:1rem;margin-bottom:2px}
+ol.docs>li>ul{margin:6px 0 0}
+
+/* TDD の1周 */
+ol.cycle{list-style:none;padding:0;margin:0 0 14px;display:flex;flex-wrap:wrap;gap:6px 4px;align-items:center}
+ol.cycle li{margin:0;padding:4px 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface);font-size:.9rem;white-space:nowrap}
+ol.cycle li.red{border-color:var(--none);color:var(--none)}
+ol.cycle li.green{border-color:var(--ok);color:var(--ok)}
+ol.cycle li.ref{border-color:var(--accent);color:var(--accent)}
+ol.cycle li.sep{border:0;background:none;padding:0 2px;color:var(--muted)}
+
+/* Clean Architecture: 上の層が下の層に依存する。矢印は依存の向き */
+.arch{background:var(--surface2);border:2px dashed var(--border);border-radius:10px;padding:12px;margin:0 0 6px;display:grid;gap:6px;grid-template-columns:1fr 1fr;grid-template-areas:"root root" "http infra" "a1 a3" "uc uc" "a2 a2" "dom dom"}
+.arch .root{grid-area:root;font-size:.82rem;color:var(--muted);line-height:1.5}
+.arch .n{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 10px;min-width:0;font-size:.85rem;line-height:1.5}
+.arch .n b{display:block;font-size:.95rem}
+.arch .n code{font-size:.8rem}
+.arch .n .ng{display:block;color:var(--none);font-size:.78rem;margin-top:2px}
+.arch .http{grid-area:http}
+.arch .infra{grid-area:infra}
+.arch .uc{grid-area:uc;background:var(--hub-bg);border-color:var(--accent)}
+.arch .dom{grid-area:dom;border:2px solid var(--ok)}
+.arch .dom b{color:var(--ok)}
+.arch .arr{text-align:center;color:var(--muted);font-size:.8rem;line-height:1.3}
+.arch .arr::before{content:"↓";display:block;font-size:1.3rem;line-height:1;color:var(--accent)}
+.arch .a1{grid-area:a1}
+.arch .a2{grid-area:a2}
+.arch .a3{grid-area:a3}
+.arch-cap{font-size:.85rem;color:var(--muted);margin:0 0 14px}
+@media (min-width:760px){.arch{max-width:720px}}
+footer{padding-block:20px 40px;color:var(--muted);font-size:.85rem}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="hero">
+  <a class="back" href="../">← 超幸齢化プロジェクト設計ノート</a>
+  <h1>受付アプリ 開発運用ルール</h1>
+  <p class="sub">朝ご飯会 受付アプリ（<code>app/</code>）と設計ノートを触る人、Codex・Claude Code などの AI エージェントに共通のルール</p>
+  <p class="lead"><b>main に入ったものは、そのまま本番に出ます。</b>main に push すると、テストが通れば Cloud Run に自動でデプロイされ、設計ノートは GitHub Pages に公開されます。そのため、どんな変更も Issue → worktree → PR の順で進めます。</p>
+  <nav class="toc" aria-label="目次">
+    <a href="#flow">作業の流れ</a>
+    <a href="#todo">実装する人のやること</a>
+    <a href="#merge">マージ条件</a>
+    <a href="#specs">SSOT / GAP / TASKS</a>
+    <a href="#tdd">TDD</a>
+    <a href="#arch">Clean Architecture</a>
+    <a href="#repo">構成とデプロイ先</a>
+    <a href="#cmd">コマンド</a>
+    <a href="#db">DB</a>
+    <a href="#commit">コミットと PR</a>
+    <a href="#rules">守ること</a>
+    <a href="#agents">AI エージェント</a>
+    <a href="#tbd">未決事項</a>
+  </nav>
+</header>
+
+<section id="flow">
+  <h2>作業の流れ</h2>
+  <p>すべての変更でこの順に進めます。<b>ドキュメントだけの変更も同じです。</b>1つの Issue・ブランチ・PR は1つの目的に絞ります。</p>
+  <ol class="flow">
+    <li><b>Issue を起こす</b><span>背景 / やりたいこと / 受け入れ条件 / 範囲外</span></li>
+    <li><b>worktree を切る</b><span><code>.worktrees/&lt;N&gt;-&lt;slug&gt;</code> で <code>npm ci</code>。メインのチェックアウトでは実装しない</span></li>
+    <li><b>SSOT → GAP → TASKS</b><span><code>specs/&lt;N&gt;-&lt;slug&gt;/</code> に書いてコミット</span></li>
+    <li><b>Draft PR を作る</b><span>本文に <code>Closes #&lt;N&gt;</code></span></li>
+    <li><b>TDD で実装</b><span>TASKS を上から。終わったらチェック</span></li>
+    <li><b>必須チェック</b><span>型チェック・テスト・ビルド・画面確認・設計ノート</span></li>
+    <li class="prod"><b>マージ = 本番</b><span>条件を満たせば実装者がマージしてよい</span></li>
+    <li><b>後片付け</b><span><code>deploy</code> の成功確認、<code>git pull</code></span></li>
+  </ol>
+  <div class="warn"><b>main へ直接 push しない。force push もしない。</b><code>app/</code> か <code>reception/</code> が変わった push は、そのまま本番デプロイになります。</div>
+
+  <h3>1. Issue を起こす</h3>
+  <p><code>.github/ISSUE_TEMPLATE/implementation.md</code> の見出し（背景 / やりたいこと / 受け入れ条件 / 範囲外）で本文を書きます。</p>
+<pre><code>gh issue create --title "&lt;タイトル&gt;" --body-file &lt;本文ファイル&gt;</code></pre>
+
+  <h3>2. worktree を切る</h3>
+  <p>リポジトリのルート（メインのチェックアウト）で実行します。<b>メインのチェックアウトは main の更新専用</b>で、そこでは実装しません。</p>
+<pre><code>git fetch origin
+git worktree add .worktrees/&lt;N&gt;-&lt;slug&gt; -b &lt;種類&gt;/&lt;N&gt;-&lt;slug&gt; origin/main
+cd .worktrees/&lt;N&gt;-&lt;slug&gt;/app &amp;&amp; npm ci</code></pre>
+  <ul class="small">
+    <li><code>&lt;N&gt;</code> は Issue 番号、<code>&lt;slug&gt;</code> は英小文字とハイフンの短い名前（例 <code>sc-report-filter</code>）、<code>&lt;種類&gt;</code> は <code>feat</code> / <code>fix</code> / <code>docs</code> など。</li>
+    <li><code>origin/main</code> から切ったブランチは upstream が <code>origin/main</code> になります。<b>初回の push は必ずブランチ名を明示</b>: <code>git push -u origin &lt;種類&gt;/&lt;N&gt;-&lt;slug&gt;</code></li>
+    <li>以降のコマンドは、特に断りがなければ worktree のルートで実行します。</li>
+    <li>dev サーバーはポートが固定なので、<b>全 worktree を通して同時に1つだけ</b>起動します。</li>
+  </ul>
+
+  <h3>3. SSOT → GAP → TASKS を書く</h3>
+<pre><code>mkdir -p specs/&lt;N&gt;-&lt;slug&gt; &amp;&amp; cp specs/_template/*.md specs/&lt;N&gt;-&lt;slug&gt;/
+# 書いたら
+git add specs/&lt;N&gt;-&lt;slug&gt; &amp;&amp; git commit -m "docs(specs): #&lt;N&gt; &lt;要件&gt; の SSOT・GAP・TASKS を追加"
+git push -u origin &lt;種類&gt;/&lt;N&gt;-&lt;slug&gt;</code></pre>
+  <p class="small">SSOT.md ができたら、Issue 本文の末尾に SSOT.md へのリンクを足します（<code>gh issue edit &lt;N&gt; --body-file &lt;file&gt;</code>）。書き方は <a href="#specs">SSOT / GAP / TASKS</a>。</p>
+
+  <h3>4. Draft PR を作る</h3>
+  <p>早い段階で作ります。本文は <code>.github/pull_request_template.md</code> に従い、先頭に <code>Closes #&lt;N&gt;</code> を書きます。</p>
+<pre><code>gh pr create --draft --base main --title "&lt;Issue と同じタイトル&gt;" --body-file &lt;本文ファイル&gt;</code></pre>
+
+  <h3>5. TASKS を TDD で実装する</h3>
+  <p>TASKS.md を上から1つずつ、Red → Green → Refactor で実装します（<a href="#tdd">TDD</a>）。1タスク終わるごとに TASKS.md のチェックを付けてコミット・push します。</p>
+
+  <h3>6. 必須チェック</h3>
+  <p><a href="#todo">実装する人のやること</a>の「必須チェック」をすべて通します。</p>
+
+  <h3>7. マージする</h3>
+  <p><a href="#merge">マージ条件</a>をすべて満たしたら、<b>実装者（人・エージェント）がマージしてよい</b>。メインのチェックアウトで実行します。</p>
+<pre><code>gh pr ready &lt;PR番号&gt;
+git worktree remove .worktrees/&lt;N&gt;-&lt;slug&gt;      # push 済みを確認してから
+gh pr merge &lt;PR番号&gt; --merge --delete-branch
+git pull</code></pre>
+  <p class="small muted">worktree を先に外しておくと、<code>--delete-branch</code> がローカルのブランチも消せます。</p>
+
+  <h3>8. マージ後</h3>
+  <p><code>app/</code>・<code>reception/</code>・<code>deploy.yml</code> を変えたときは、GitHub Actions の <code>deploy</code> が成功したのを確かめます。ドキュメントだけの変更では <code>deploy</code> は動きません（GitHub Pages の公開だけ）。失敗したら原因と対応を Issue に書いて人に知らせます。</p>
+<pre><code>gh run list --workflow deploy.yml --branch main --limit 1
+gh run watch &lt;run-id&gt; --exit-status</code></pre>
+</section>
+
+<section id="todo">
+  <h2>実装する人のやること</h2>
+  <p class="muted small">人も AI エージェントも同じです。チェックはこの画面で確認するためのもので、保存はされません。</p>
+  <div class="phases">
+    <div class="phase">
+      <h3>始める前</h3>
+      <ul class="check">
+        <li><label><input type="checkbox" id="c-issue"><span>Issue があり、受け入れ条件と範囲外が書かれている</span></label></li>
+        <li><label><input type="checkbox" id="c-wt"><span><code>origin/main</code> から worktree を切り、その中の <code>app/</code> で <code>npm ci</code> した</span></label></li>
+        <li><label><input type="checkbox" id="c-read"><span><code>AGENTS.md</code> と、関係する設計ノート（<a href="../">設計ノート</a>・<a href="../design/">詳細設計</a>）を読んだ</span></label></li>
+      </ul>
+    </div>
+    <div class="phase">
+      <h3>仕様を固める</h3>
+      <ul class="check">
+        <li><label><input type="checkbox" id="c-ssot"><span><code>specs/&lt;N&gt;-&lt;slug&gt;/</code> に SSOT → GAP → TASKS の順で書き、コミットした</span></label></li>
+        <li><label><input type="checkbox" id="c-link"><span>Issue 本文に SSOT.md へのリンクを足した</span></label></li>
+        <li><label><input type="checkbox" id="c-draft"><span><code>git push -u origin &lt;ブランチ&gt;</code> して、<code>Closes #&lt;N&gt;</code> 付きの Draft PR を作った</span></label></li>
+      </ul>
+    </div>
+    <div class="phase">
+      <h3>実装中</h3>
+      <ul class="check">
+        <li><label><input type="checkbox" id="c-red"><span>テストを先に書き、失敗するのを確かめてから実装した（バグ修正は再現テストから）</span></label></li>
+        <li><label><input type="checkbox" id="c-weak"><span>テストを消したり弱めたりして通していない</span></label></li>
+        <li><label><input type="checkbox" id="c-layer"><span>依存は内側にだけ向けた。新しい http のコードは usecase を呼び、drizzle を直接使っていない</span></label></li>
+        <li><label><input type="checkbox" id="c-spec"><span>仕様が変わったら、先に SSOT.md を直した</span></label></li>
+        <li><label><input type="checkbox" id="c-mig"><span>DB を変えたら migration を生成し、SQL と <code>meta/</code> の両方をコミットした</span></label></li>
+        <li><label><input type="checkbox" id="c-ui"><span>受付画面は大きなボタン・平易な日本語・少ない手順を保った</span></label></li>
+        <li><label><input type="checkbox" id="c-pii"><span>実データ・メールアドレス・秘密情報をコードやテストに入れていない</span></label></li>
+        <li><label><input type="checkbox" id="c-tasks"><span>終わったタスクに TASKS.md のチェックを付けた</span></label></li>
+      </ul>
+    </div>
+    <div class="phase">
+      <h3>必須チェック <small><code>app/</code> で実行</small></h3>
+      <ul class="check">
+        <li><label><input type="checkbox" id="c-type"><span><code>npm run typecheck</code> が通る（CI では走らないので必ず手元で）</span></label></li>
+        <li><label><input type="checkbox" id="c-npmtest"><span><code>npm test</code> が通る</span></label></li>
+        <li><label><input type="checkbox" id="c-build"><span><code>npm run build</code> が通る</span></label></li>
+        <li><label><input type="checkbox" id="c-recep"><span><code>reception/</code> を触ったら、リポジトリ直下で <code>node --test reception/core.test.js</code> が通る</span></label></li>
+        <li><label><input type="checkbox" id="c-screen"><span>画面を変えたら起動して確かめた（受付は iPad 横向き相当のサイズでも）</span></label></li>
+        <li><label><input type="checkbox" id="c-doc"><span>機能・画面・指標を変えたら、恒久的な仕様を設計ノートに反映した</span></label></li>
+      </ul>
+    </div>
+    <div class="phase">
+      <h3>マージする</h3>
+      <ul class="check">
+        <li><label><input type="checkbox" id="c-cond"><span><a href="#merge">マージ条件</a>をすべて満たした</span></label></li>
+        <li><label><input type="checkbox" id="c-migrisk"><span>既存データを壊しうる migration なら、PR 本文に影響と戻し方を書いた</span></label></li>
+        <li><label><input type="checkbox" id="c-merge"><span><code>gh pr ready</code> → worktree を外す → <code>gh pr merge --merge --delete-branch</code> → <code>git pull</code></span></label></li>
+      </ul>
+    </div>
+    <div class="phase">
+      <h3>マージ後</h3>
+      <ul class="check">
+        <li><label><input type="checkbox" id="c-deploy"><span><code>app/</code>・<code>reception/</code> を変えたなら、GitHub Actions の <code>deploy</code> が成功したのを確認した</span></label></li>
+        <li><label><input type="checkbox" id="c-clean"><span>worktree が残っていない（<code>git worktree list</code>）</span></label></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="merge">
+  <h2>マージ条件</h2>
+  <p>すべて満たすまでマージしません。満たしていれば、実装者（人・エージェント）がマージしてよい。</p>
+  <ul>
+    <li>TASKS.md のチェックがすべて付いている</li>
+    <li>SSOT.md の受け入れ条件をすべて満たしている</li>
+    <li>必須チェックがすべて通っている</li>
+    <li>main を取り込み済みで衝突がない（migration 番号の衝突を含む。<code>git fetch origin &amp;&amp; git merge origin/main</code>）</li>
+    <li>PR 本文の「概要・検証・既知の課題」を書いた</li>
+    <li>GAP.md で「別Issue」にしたものを Issue 化した</li>
+  </ul>
+</section>
+
+<section id="specs">
+  <h2>SSOT / GAP / TASKS</h2>
+  <p><code>specs/&lt;N&gt;-&lt;slug&gt;/</code> に、この順で書きます。テンプレートは <code>specs/_template/</code>。</p>
+  <ol class="docs">
+    <li><b>1. SSOT.md</b>その変更の仕様の唯一の正。
+      <ul class="small">
+        <li>目的、受け入れ条件、仕様（画面・API・データ・指標）、範囲外</li>
+        <li>Issue は要件の入口。SSOT.md ができた後は SSOT.md が正</li>
+      </ul>
+    </li>
+    <li><b>2. GAP.md</b>SSOT と現状の差分を表で。
+      <ul class="small">
+        <li>列: 項目 / 現状（<code>ファイル:行</code>）/ あるべき姿 / 対応</li>
+        <li>対応は「このPR」「別Issue」「対応しない＋理由」</li>
+      </ul>
+    </li>
+    <li><b>3. TASKS.md</b>GAP の「このPR」から導いたタスク。
+      <ul class="small">
+        <li>1タスク = 先に書くテスト（ファイルとテスト名）＋実装＋完了条件</li>
+        <li>チェックボックスで実装順に。1タスクで Red→Green→Refactor 1周</li>
+      </ul>
+    </li>
+  </ol>
+  <ul>
+    <li>仕様が変わったら、<b>先に SSOT.md を直してからコードを直す</b>。</li>
+    <li>マージ時に、恒久的な仕様は設計ノート（<code>index.html</code>・<code>design/</code>）に反映する。specs はその変更の記録として残る。</li>
+  </ul>
+  <h3>GAP.md の例</h3>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>項目</th><th>現状（ファイル:行）</th><th>あるべき姿</th><th>対応</th></tr></thead>
+      <tbody>
+        <tr><td>参加記録 API の層</td><td><code>app/server/src/http/app.ts:69</code> の <code>createApp</code> 内で Drizzle を直接呼ぶ</td><td>usecase 経由で repository を呼ぶ</td><td>別Issue</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="tdd">
+  <h2>TDD（テストを先に書く）</h2>
+  <ol class="cycle" aria-label="TDD の1周">
+    <li class="red">Red: 失敗するテストを書く</li>
+    <li class="sep" aria-hidden="true">→</li>
+    <li class="green">Green: 通る最小の実装</li>
+    <li class="sep" aria-hidden="true">→</li>
+    <li class="ref">Refactor: テストを通したまま整える</li>
+  </ol>
+  <ul>
+    <li>テストを先に書き、<b>失敗するのを確かめてから</b>実装する。</li>
+    <li>可能なら、テスト（Red）のコミットを実装より先に積む。例: <code>test(app/server): SC別の初参加数を集計する</code> → <code>feat(app/server): SC別の初参加数を集計する</code></li>
+    <li><b>バグ修正は、再現するテストを先に書く。</b></li>
+    <li><b>テストを消したり弱めたりして通さない。</b></li>
+  </ul>
+  <h3>層ごとのテストの書き方</h3>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>層</th><th>テストの書き方</th><th>置き場所</th></tr></thead>
+      <tbody>
+        <tr><td>server <code>domain</code></td><td>純粋関数の単体テスト</td><td><code>app/server/src/domain/*.test.ts</code></td></tr>
+        <tr><td>server <code>usecase</code></td><td>repository の fake（メモリ上の実装）を渡す単体テスト</td><td><code>app/server/src/usecase/*.test.ts</code></td></tr>
+        <tr><td>server <code>http</code></td><td><code>createDb({ memory: true })</code>（PGlite のメモリ DB）と <code>app.request()</code> で結合テスト</td><td><code>app/server/src/http/*.test.ts</code></td></tr>
+        <tr><td>web</td><td>純粋ロジックを <code>.ts</code> に切り出してテスト（例 <code>src/admin/reportState.ts</code>）</td><td><code>app/web/test/*.test.tsx</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="note small">server のテストは <code>src/&lt;層&gt;/</code> の直下に置きます（<code>src/**/*.test.ts</code> は sh で展開されるので、2階層以上深いと拾われません）。web のテストファイル名は <code>*.test.tsx</code> にします（<code>test/*.test.tsx</code> しか実行されません）。</div>
+</section>
+
+<section id="arch">
+  <h2>Clean Architecture</h2>
+  <h3>server（<code>app/server/src/</code>）</h3>
+  <p>矢印は「依存する（import する）」向きです。<b>依存は内側（domain の方向）にだけ向けます。</b></p>
+  <figure class="arch" aria-label="server の層と依存の向き。http と infra が usecase に依存し、usecase が domain に依存する。全体を index.ts が組み立てる">
+    <figcaption class="root"><code>index.ts</code>（composition root）: infra の実装を作って usecase に渡し、http に渡す</figcaption>
+    <div class="n http"><b>http</b><code>src/http/</code><br>Hono ルート・zod 検証・レスポンス整形</div>
+    <div class="n infra"><b>infra</b><code>src/infra/</code>・<code>src/db/</code><br>Drizzle による repository 実装</div>
+    <div class="arr a1">呼ぶ</div>
+    <div class="arr a3">port を実装</div>
+    <div class="n uc"><b>usecase</b><code>src/usecase/</code><br>アプリケーションの処理。repository のインターフェース（port）を定義<span class="ng">hono / drizzle を import しない</span></div>
+    <div class="arr a2">使う</div>
+    <div class="n dom"><b>domain</b><code>src/domain/</code><br>純粋なルールと計算（指標・報告書・質問など）<span class="ng">hono / drizzle / zod / node の I/O を import しない</span></div>
+  </figure>
+  <p class="arch-cap">http と infra は domain を直接使ってもよい（型や計算）。逆向き（domain → usecase、usecase → http・infra）は禁止。</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>層</th><th>置き場所</th><th>import してよいもの</th></tr></thead>
+      <tbody>
+        <tr><td><code>domain</code></td><td><code>src/domain/</code></td><td>domain だけ</td></tr>
+        <tr><td><code>usecase</code></td><td><code>src/usecase/</code></td><td>domain、自分の port</td></tr>
+        <tr><td><code>http</code></td><td><code>src/http/</code></td><td>usecase、domain、hono、zod</td></tr>
+        <tr><td><code>infra</code></td><td><code>src/infra/</code>（既存の <code>src/db/</code> は infra 相当として当面そのまま）</td><td>usecase の port、domain、drizzle</td></tr>
+        <tr><td>組み立て</td><td><code>src/index.ts</code></td><td>すべて</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="note"><b>既存の <code>src/http/app.ts</code> はルート・検証・Drizzle クエリが同居しています（GAP）。</b>機能追加で触るルートだけ usecase / repository に切り出します（ボーイスカウト）。全面的な書き換えは専用の Issue でしか行いません。</div>
+  <h3>web（<code>app/web/src/</code>）</h3>
+  <ul>
+    <li>画面（<code>.tsx</code>）は表示とイベントだけを書く。</li>
+    <li>状態遷移・計算・整形は <code>.ts</code> の純粋関数（またはフック）に切り出し、<code>test/</code> でテストする。</li>
+    <li>API 呼び出しは <code>src/lib/api.ts</code> を経由する。</li>
+  </ul>
+</section>
+
+<section id="repo">
+  <h2>構成とデプロイ先</h2>
+  <p>リポジトリは <b>public</b> で、GitHub Pages も公開されています。CI は main への push 時にテストとビルドだけを行います（<b>型チェックは走りません</b>。PR 時の CI もありません）。</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>パス</th><th>内容</th><th>main に push したとき</th></tr></thead>
+      <tbody>
+        <tr><td><code>app/</code></td><td>受付アプリ本体。<code>server</code>（Hono + Drizzle + PostgreSQL / PGlite）と <code>web</code>（React + Vite + Tailwind）の npm workspaces</td><td>テスト後に Cloud Run <code>choko-checkin</code> へ<b>本番自動デプロイ</b></td></tr>
+        <tr><td><code>reception/</code></td><td>旧試作（データは端末内）</td><td>テスト後に Cloud Run <code>choko-reception</code> へ自動デプロイ</td></tr>
+        <tr><td><code>index.html</code> <code>design/</code> <code>guide/</code> <code>checkin/</code> <code>neko/</code> <code>dev-rules/</code></td><td>設計ノート・詳細設計・使い方・入口ページ・このページ</td><td>GitHub Pages で即公開</td></tr>
+        <tr><td><code>specs/</code></td><td>Issue ごとの SSOT / GAP / TASKS（<code>specs/_template/</code> がテンプレート）</td><td>GitHub Pages の公開対象に含まれる</td></tr>
+        <tr><td><code>.github/</code></td><td>CI/CD（<code>workflows/deploy.yml</code>）、Issue・PR テンプレート</td><td><code>deploy.yml</code> を変えると両サービスを再デプロイ</td></tr>
+        <tr><td><code>AGENTS.md</code> / <code>CLAUDE.md</code></td><td>運用ルールの正本と、Claude Code 用の読み込み（<a href="#agents">下記</a>）</td><td>なし</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="cmd">
+  <h2>コマンド</h2>
+  <p><code>app/</code> で実行します。Node は 24。</p>
+<pre><code>npm ci                          # 依存を入れる（worktree ごとに必要）
+npm run dev                     # server(:8080) と web(:5173) を起動
+npm run typecheck               # 型チェック（server + web）
+npm test                        # テスト（server + web）
+npm run build                   # 本番ビルド
+npm run db:generate -w server   # schema.ts から migration を生成</code></pre>
+  <ul class="small muted">
+    <li><code>DATABASE_URL</code> が無いと手元の PGlite（<code>.data/pglite</code>）を使うので、DB を用意しなくても動きます。</li>
+    <li>一部だけテストする: <code>npm test -w server</code> / <code>npm test -w web</code>。旧試作のテストはリポジトリ直下で <code>node --test reception/core.test.js</code>。</li>
+    <li><code>npm run dev</code> はポートが固定（vite の proxy も 8080 固定）。dev サーバーは全 worktree を通して同時に1つだけ起動します。</li>
+  </ul>
+</section>
+
+<section id="db">
+  <h2>DB（Drizzle）</h2>
+  <ul>
+    <li>スキーマは <code>app/server/src/db/schema.ts</code>。変えたら <code>npm run db:generate -w server</code> で <code>app/server/drizzle/</code> に SQL と <code>meta/</code> を生成し、両方コミットする。</li>
+    <li>既存の migration ファイルは編集・削除しない。直すときは新しい migration を足す。</li>
+    <li>2つのブランチが同時に migration を足すと番号が衝突する。マージ前に main を取り込み、衝突したら自分の側を作り直す。</li>
+  </ul>
+  <div class="note"><b>migration はサーバー起動時に本番 DB にも自動で適用されます。</b>列の削除・型変更・NOT NULL の追加など、既存データを壊しうる変更は PR 本文に影響と戻し方を書いてください。</div>
+</section>
+
+<section id="commit">
+  <h2>コミットと PR</h2>
+  <h3>コミットメッセージ</h3>
+  <p><code>種類(範囲): 日本語で何をしたか</code></p>
+  <div class="tbl">
+    <table>
+      <tbody>
+        <tr><th>種類</th><td><code>feat</code> 機能追加 / <code>fix</code> 不具合修正 / <code>docs</code> 設計ノート・文書 / <code>test</code> / <code>refactor</code> / <code>ci</code> / <code>chore</code></td></tr>
+        <tr><th>範囲</th><td><code>app</code> <code>app/server</code> <code>app/web</code> <code>app/admin</code> <code>reception</code> <code>neko</code> <code>design</code> <code>specs</code> <code>ci</code></td></tr>
+        <tr><th>例</th><td><code>fix(app/server): 滞在時間から5分未満（押し間違い）を除く</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>PR 本文（<code>.github/pull_request_template.md</code>）</h3>
+  <ul>
+    <li>先頭に <code>Closes #&lt;N&gt;</code></li>
+    <li><b>概要</b>: 何を・なぜ変えたか（利用者から見た変化）と、SSOT / GAP / TASKS へのリンク</li>
+    <li><b>検証</b>: 実行したチェックと、画面で確かめたこと</li>
+    <li><b>既知の課題</b>: 未対応のこと、気づいた問題（無ければ「なし」）</li>
+  </ul>
+</section>
+
+<section id="rules">
+  <h2>守ること</h2>
+  <div class="box">
+    <h3>データと利用者</h3>
+    <ul>
+      <li>参加者の実データ、メールアドレス、<code>app/.deploy-config</code>、<code>.env</code>、API キー、OAuth の値はコミットしない。テストやスクリーンショットはデモデータだけを使う。</li>
+      <li>報告書の「外部共有モード（5人未満を隠す）」は既定オンのまま。集計を足すときも、外に出す資料で少人数の区分が見えないようにする。</li>
+      <li>受付は高齢の参加者が iPad で使う。大きなボタン、平易な日本語、少ない手順。</li>
+      <li>画面の文言・コメント・ドキュメントは日本語。</li>
+    </ul>
+  </div>
+</section>
+
+<section id="agents">
+  <h2>AI エージェント</h2>
+  <h3>役割</h3>
+  <div class="cols">
+    <div class="box">
+      <h3>親エージェント（オーケストレーター）</h3>
+      <p>Issue 作成、worktree 作成、サブエージェントへの指示、結果の検証（必須チェックの再実行・差分のレビュー）、マージ。</p>
+    </div>
+    <div class="box">
+      <h3>サブエージェント</h3>
+      <p>指定された worktree の中で SSOT / GAP / TASKS と TDD での実装、コミット、push、Draft PR 作成まで。<b>worktree の外は触らない。マージしない。</b></p>
+    </div>
+  </div>
+  <p class="small muted" style="margin-top:10px">サブエージェントを使えないツールでは、同じ手順を1つのエージェントが順に行います。</p>
+
+  <h3>ツールごとの読み込み</h3>
+  <p>ルールの正本はリポジトリ直下の <code>AGENTS.md</code> です。どのエージェントを使っても同じルールが読み込まれます。</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>ツール</th><th>読むファイル</th><th>仕組み</th></tr></thead>
+      <tbody>
+        <tr><td>Codex</td><td><code>AGENTS.md</code></td><td>自動で読む</td></tr>
+        <tr><td>Claude Code</td><td><code>CLAUDE.md</code></td><td>中身は <code>@AGENTS.md</code> の読み込みだけなので、同じルールが入る</td></tr>
+        <tr><td>その他</td><td><code>AGENTS.md</code></td><td>AGENTS.md に対応したツールは自動で読む。対応していなければ最初の指示で読ませる</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <ul>
+    <li>ルールを変えるときは <code>AGENTS.md</code> だけを直す。<code>CLAUDE.md</code> にルールを書き足さない（片方だけに入ると、エージェントごとに動きが変わる）。</li>
+    <li><code>AGENTS.md</code> を変えたら、このページも同じ内容に揃える。</li>
+  </ul>
+
+  <h3>してよいこと・してはいけないこと</h3>
+  <div class="cols">
+    <div class="box stop">
+      <h3>人の明示的な指示なしにしない</h3>
+      <ul>
+        <li><code>app/deploy/gcp.sh</code> や <code>gcloud</code> でのリソース作成・デプロイ・設定変更（課金が発生する。人が手で実行する）</li>
+        <li>main への直接 push、force push</li>
+        <li>既存 migration の書き換え、本番 DB への接続</li>
+        <li>GitHub の Secrets・Variables・ブランチ保護の変更</li>
+        <li>マージ条件を満たさない PR のマージ</li>
+      </ul>
+    </div>
+    <div class="box go">
+      <h3>指示なしで行ってよい</h3>
+      <ul>
+        <li>Issue の作成</li>
+        <li>作業ブランチの push</li>
+        <li>PR の作成</li>
+        <li>マージ条件を満たした PR のマージ</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="tbd">
+  <h2>未決事項</h2>
+  <ul>
+    <li><span class="badge b-tbd">TBD</span>PR の時点で CI（型チェック・テスト）を走らせるか。今は main への push 時にテストとビルドだけが走る</li>
+    <li><span class="badge b-tbd">TBD</span>GitHub のブランチ保護で main への直接 push を止めるか。今は保護なし</li>
+  </ul>
+</section>
+
+<footer>正本: <code>AGENTS.md</code>。このページは人が読むための解説版です。</footer>
+</div>
+</body>
+</html>
