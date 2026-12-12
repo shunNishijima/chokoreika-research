@@ -175,7 +175,7 @@ footer{padding-block:20px 40px;color:var(--muted);font-size:.85rem}
     <li class="prod"><b>マージ = 本番</b><span>条件を満たせば実装者がマージしてよい</span></li>
     <li><b>後片付け</b><span><code>deploy</code> の成功確認、<code>git pull</code></span></li>
   </ol>
-  <div class="warn"><b>main へ直接 push しない。force push もしない。</b><code>app/</code> か <code>reception/</code> が変わった push は、そのまま本番デプロイになります。</div>
+  <div class="warn"><b>main へ直接 push しない。force push もしない。</b>どちらもブランチ保護で止めています。<code>app/</code> か <code>reception/</code> が変わった変更は、マージした時点でそのまま本番デプロイになります。</div>
 
   <h3>1. Issue を起こす</h3>
   <p><code>.github/ISSUE_TEMPLATE/implementation.md</code> の見出し（背景 / やりたいこと / 受け入れ条件 / 範囲外）で本文を書きます。</p>
@@ -260,13 +260,14 @@ gh run watch &lt;run-id&gt; --exit-status</code></pre>
     <div class="phase">
       <h3>必須チェック <small><code>app/</code> で実行</small></h3>
       <ul class="check">
-        <li><label><input type="checkbox" id="c-type"><span><code>npm run typecheck</code> が通る（CI では走らないので必ず手元で）</span></label></li>
+        <li><label><input type="checkbox" id="c-type"><span><code>npm run typecheck</code> が通る</span></label></li>
         <li><label><input type="checkbox" id="c-npmtest"><span><code>npm test</code> が通る</span></label></li>
         <li><label><input type="checkbox" id="c-build"><span><code>npm run build</code> が通る</span></label></li>
         <li><label><input type="checkbox" id="c-recep"><span><code>reception/</code> を触ったら、リポジトリ直下で <code>node --test reception/core.test.js</code> が通る</span></label></li>
         <li><label><input type="checkbox" id="c-screen"><span>画面を変えたら起動して確かめた（受付は iPad 横向き相当のサイズでも）</span></label></li>
         <li><label><input type="checkbox" id="c-doc"><span>機能・画面・指標を変えたら、恒久的な仕様を設計ノートに反映した</span></label></li>
       </ul>
+      <p>CI でも同じチェック（画面確認と設計ノート以外）が走りますが、手元で先に通してから push します。<code>schema.ts</code> を変えて migration を生成し忘れると CI が失敗します。</p>
     </div>
     <div class="phase">
       <h3>マージする</h3>
@@ -293,6 +294,7 @@ gh run watch &lt;run-id&gt; --exit-status</code></pre>
     <li>TASKS.md のチェックがすべて付いている</li>
     <li>SSOT.md の受け入れ条件をすべて満たしている</li>
     <li>必須チェックがすべて通っている</li>
+    <li>PR の CI（<code>check</code>）が通っている（ブランチ保護により、通っていないとマージできない）</li>
     <li>main を取り込み済みで衝突がない（migration 番号の衝突を含む。<code>git fetch origin &amp;&amp; git merge origin/main</code>）</li>
     <li>PR 本文の「概要・検証・既知の課題」を書いた</li>
     <li>GAP.md で「別Issue」にしたものを Issue 化した</li>
@@ -405,7 +407,12 @@ gh run watch &lt;run-id&gt; --exit-status</code></pre>
 
 <section id="repo">
   <h2>構成とデプロイ先</h2>
-  <p>リポジトリは <b>public</b> で、GitHub Pages も公開されています。CI は main への push 時にテストとビルドだけを行います（<b>型チェックは走りません</b>。PR 時の CI もありません）。</p>
+  <p>リポジトリは <b>public</b> で、GitHub Pages も公開されています。</p>
+  <ul>
+    <li><b>CI</b>（<code>.github/workflows/ci.yml</code> の <code>check</code>）: PR を作る・更新するたびに、型チェック・テスト・ビルド・migration の生成漏れ検出・旧試作のテストを行います。チェックの中身はこのファイルだけに書きます。</li>
+    <li><b>CD</b>（<code>.github/workflows/deploy.yml</code>）: main への push で <code>ci.yml</code> を呼び、通ったものだけを Cloud Run にデプロイします。</li>
+    <li><b>main のブランチ保護</b>: PR 必須（レビュー承認は不要）。<code>check</code> が通っていて main を取り込み済みでないとマージできません。force push と削除は禁止で、管理者にも適用されます。</li>
+  </ul>
   <div class="tbl">
     <table>
       <thead><tr><th>パス</th><th>内容</th><th>main に push したとき</th></tr></thead>
@@ -414,7 +421,7 @@ gh run watch &lt;run-id&gt; --exit-status</code></pre>
         <tr><td><code>reception/</code></td><td>旧試作（データは端末内）</td><td>テスト後に Cloud Run <code>choko-reception</code> へ自動デプロイ</td></tr>
         <tr><td><code>index.html</code> <code>design/</code> <code>guide/</code> <code>checkin/</code> <code>neko/</code> <code>dev-rules/</code></td><td>設計ノート・詳細設計・使い方・入口ページ・このページ</td><td>GitHub Pages で即公開</td></tr>
         <tr><td><code>specs/</code></td><td>Issue ごとの SSOT / GAP / TASKS（<code>specs/_template/</code> がテンプレート）</td><td>GitHub Pages の公開対象に含まれる</td></tr>
-        <tr><td><code>.github/</code></td><td>CI/CD（<code>workflows/deploy.yml</code>）、Issue・PR テンプレート</td><td><code>deploy.yml</code> を変えると両サービスを再デプロイ</td></tr>
+        <tr><td><code>.github/</code></td><td>CI（<code>workflows/ci.yml</code>）・CD（<code>workflows/deploy.yml</code>）、Issue・PR テンプレート</td><td><code>deploy.yml</code> を変えると両サービスを再デプロイ</td></tr>
         <tr><td><code>AGENTS.md</code> / <code>CLAUDE.md</code></td><td>運用ルールの正本と、Claude Code 用の読み込み（<a href="#agents">下記</a>）</td><td>なし</td></tr>
       </tbody>
     </table>
@@ -541,8 +548,7 @@ npm run db:generate -w server   # schema.ts から migration を生成</code></p
 <section id="tbd">
   <h2>未決事項</h2>
   <ul>
-    <li><span class="badge b-tbd">TBD</span>PR の時点で CI（型チェック・テスト）を走らせるか。今は main への push 時にテストとビルドだけが走る</li>
-    <li><span class="badge b-tbd">TBD</span>GitHub のブランチ保護で main への直接 push を止めるか。今は保護なし</li>
+    <li>今はありません。</li>
   </ul>
 </section>
 

@@ -14,7 +14,7 @@
 - [x] **3. `deploy.yml` から `ci.yml` を呼ぶ**
   - 実装: `test` ジョブを `uses: ./.github/workflows/ci.yml` に置き換え、デプロイ2ジョブの `needs` を合わせる
   - 完了条件: ワークフローの構文が正しい（PR 上で `ci.yml` が読み込まれる）。マージ後の `deploy` が成功する
-- [ ] **4. `AGENTS.md` と `dev-rules/index.html` を更新する**
+- [x] **4. `AGENTS.md` と `dev-rules/index.html` を更新する**
   - 実装: CI の説明、必須チェックの注記、マージの手順、未決事項を新しい運用に合わせる
   - 完了条件: 2つのファイルの内容が一致している
 - [ ] **5. main のブランチ保護を設定する（マージ後）**
