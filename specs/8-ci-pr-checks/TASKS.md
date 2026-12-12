@@ -3,7 +3,7 @@
 [GAP.md](./GAP.md) の「このPR」から導いたタスク。実装順に並べる。
 ワークフローは単体テストを書けないので、「先に書くテスト」は失敗する状態を手元で作り、チェックのコマンドが失敗することを確かめる形にする。
 
-- [ ] **1. `ci.yml` を作る**
+- [x] **1. `ci.yml` を作る**
   - 先に確かめること: `ci.yml` に書くコマンドを手元（`app/`）で順に実行し、今の main で全部通ること
   - 実装: `.github/workflows/ci.yml` に `pull_request` / `workflow_call` で走る `check` ジョブ（npm ci、typecheck、test、build、旧試作のテスト）を書く
   - 完了条件: Draft PR で `check` が緑になる
