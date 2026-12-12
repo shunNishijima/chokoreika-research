@@ -1,0 +1,3 @@
+# git worktree の置き場所（AGENTS.md の開発フロー参照）
+.worktrees/
+.claude/worktrees/
