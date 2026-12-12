@@ -96,7 +96,7 @@ function Shell({ email }: { email: string }) {
         </div>
         {email === "認証なし" && (
           <p role="note" className="bg-alert-soft text-alert font-bold text-sm px-6 py-2 text-center">
-            この管理画面はログインなしで開けます。URL を知っている人は誰でも、名前などの参加者情報を見られます。URL は運営の中だけで共有してください。
+            この管理画面はログインなしで開けます。URL を知っている人は誰でも、参加者の年代・市町村などの属性や出席の記録を見られます（名前は表示しません）。URL は運営の中だけで共有してください。
           </p>
         )}
       </header>

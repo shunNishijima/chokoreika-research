@@ -223,10 +223,10 @@ main section.panel{border-bottom:0}
     <p class="small muted" style="margin-top:6px">同じ API と DB を使う別デザインの受付。生まれ年を記録する（標準の受付は年代）。</p>
 
     <h3 style="margin-top:20px">3-3. 画面遷移：管理画面（/admin）</h3>
-    <div class="tw"><table class="types-table"><thead><tr><th>タブ</th><th>内容</th></tr></thead><tbody><tr><td data-l="タブ">ダッシュボード</td><td data-l="内容">期間・会の種類で絞り込み → 主要な数字 → 開催ごとの新規/リピート → 気持ちの変化 → 地域ごとの活性度（大阪府の地図と市町村×月の表、軸の切り替え）→ 属性の内訳。外部共有モード（5人未満を隠す）、印刷・PDF</td></tr><tr><td data-l="タブ">開催</td><td data-l="内容">会の一覧 → 会を選ぶ → 出席者（ID・名前・気持ち・退出時刻）、役割の付与、出席の取り消し、受付を開く QR</td></tr><tr><td data-l="タブ">参加者</td><td data-l="内容">一覧（名前・属性）と CSV（参加者・出席・開催。CSV に名前は含めない）</td></tr><tr><td data-l="タブ">設定</td><td data-l="内容">デモデータの投入・削除、受付の合言葉【試用では不要】、市町村と老人会の一覧（「大阪府の市町村を読み込む」）</td></tr></tbody></table></div>
+    <div class="tw"><table class="types-table"><thead><tr><th>タブ</th><th>内容</th></tr></thead><tbody><tr><td data-l="タブ">ダッシュボード</td><td data-l="内容">期間・会の種類で絞り込み → 主要な数字 → 開催ごとの新規/リピート → 気持ちの変化 → 地域ごとの活性度（大阪府の地図と市町村×月の表、軸の切り替え）→ 属性の内訳。外部共有モード（5人未満を隠す）、印刷・PDF</td></tr><tr><td data-l="タブ">開催</td><td data-l="内容">会の一覧 → 会を選ぶ → 出席者（ID・属性・気持ち・退出時刻。名前は出さない）、役割の付与、出席の取り消し、受付を開く QR</td></tr><tr><td data-l="タブ">参加者</td><td data-l="内容">一覧（ID・属性。名前は出さない）と CSV（参加者・出席・開催。CSV に名前は含めない）</td></tr><tr><td data-l="タブ">設定</td><td data-l="内容">デモデータの投入・削除、受付の合言葉【試用では不要】、市町村と老人会の一覧（「大阪府の市町村を読み込む」）</td></tr></tbody></table></div>
 
     <h3 style="margin-top:20px">4. データ設計</h3>
-    <div class="tw"><table class="types-table"><thead><tr><th>表</th><th>主な項目</th><th>メモ</th></tr></thead><tbody><tr><td data-l="表">participants（参加者）</td><td data-l="主な項目">ID（4桁の連番）、同意、名前、年代、生まれ年、性別、市町村、老人会、きっかけ、一人暮らし、来た手段</td><td data-l="メモ">同意がない人は ID と同意だけ保存。住所・電話番号は持たない</td></tr><tr><td data-l="表">events（会）</td><td data-l="主な項目">日付、種類、会場、主催の老人会、次回の日付、受付トークン</td><td data-l="メモ">試用モードでは受付から作られる</td></tr><tr><td data-l="表">attendances（出席）</td><td data-l="主な項目">会、参加者、役割（参加／準備を手伝った／担当）、受付時刻、退出時刻、来たとき・帰るときの気持ち（1〜5）</td><td data-l="メモ">同じ会・同じ人は1件まで</td></tr><tr><td data-l="表">options（選択肢）</td><td data-l="主な項目">種類（市町村／老人会）、名前、並び順</td><td data-l="メモ">受付の選択肢。受付で入力した老人会も自動で追加</td></tr><tr><td data-l="表">settings（設定）</td><td data-l="主な項目">受付の合言葉（ハッシュ化）</td><td data-l="メモ">試用モードでは使わない</td></tr></tbody></table></div>
+    <div class="tw"><table class="types-table"><thead><tr><th>表</th><th>主な項目</th><th>メモ</th></tr></thead><tbody><tr><td data-l="表">participants（参加者）</td><td data-l="主な項目">ID（4桁の連番）、同意、名前、年代、生まれ年、性別、市町村、老人会、きっかけ、一人暮らし、来た手段</td><td data-l="メモ">同意がない人は ID と同意だけ保存。名前は受付で本人を迎えるためだけに使い、管理画面・管理 API には出さない。住所・電話番号は持たない</td></tr><tr><td data-l="表">events（会）</td><td data-l="主な項目">日付、種類、会場、主催の老人会、次回の日付、受付トークン</td><td data-l="メモ">試用モードでは受付から作られる</td></tr><tr><td data-l="表">attendances（出席）</td><td data-l="主な項目">会、参加者、役割（参加／準備を手伝った／担当）、受付時刻、退出時刻、来たとき・帰るときの気持ち（1〜5）</td><td data-l="メモ">同じ会・同じ人は1件まで</td></tr><tr><td data-l="表">options（選択肢）</td><td data-l="主な項目">種類（市町村／老人会）、名前、並び順</td><td data-l="メモ">受付の選択肢。受付で入力した老人会も自動で追加</td></tr><tr><td data-l="表">settings（設定）</td><td data-l="主な項目">受付の合言葉（ハッシュ化）</td><td data-l="メモ">試用モードでは使わない</td></tr></tbody></table></div>
 
     <h3 style="margin-top:20px">5. ダッシュボードの指標</h3>
     <div class="tw"><table class="types-table"><thead><tr><th>指標</th><th>計算</th></tr></thead><tbody><tr><td data-l="指標">参加した人数／延べ参加回数</td><td data-l="計算">期間中に1回以上来た人数／出席の合計</td></tr><tr><td data-l="指標">はじめて来た人</td><td data-l="計算">全期間で最初の出席が期間内の人</td></tr><tr><td data-l="指標">リピート率</td><td data-l="計算">2回以上来た人 ÷ 参加した人数</td></tr><tr><td data-l="指標">担い手</td><td data-l="計算">準備・担当を1回以上した人</td></tr><tr><td data-l="指標">非会員・一人暮らし・杖や手押し車</td><td data-l="計算">同意した人（または回答した人）の中での割合</td></tr><tr><td data-l="指標">気持ちの変化</td><td data-l="計算">来たとき・帰るときの両方に答えた出席だけで、平均の差と良くなった／同じ／下がった人数</td></tr><tr><td data-l="指標">地域ごとの活性度</td><td data-l="計算">市町村ごと（と市町村×月）の延べ参加回数・参加した人数・はじめて・1人あたり回数・担い手</td></tr></tbody></table></div>
@@ -235,7 +235,7 @@ main section.panel{border-bottom:0}
     <ul class="small">
       <li>【試用】ログインなし（ADMIN_AUTH=none）。受付の合言葉も不要。URL を知っている人は誰でも管理画面を見られるため、URL は運営の中だけで共有する</li>
       <li>全ページに検索エンジンに載せない設定（noindex）</li>
-      <li>名前は管理画面の画面だけに表示し、CSV と外部共有モードには出さない</li>
+      <li>名前は DB に保存し、受付で本人に見せるだけ。管理画面・管理 API（<code>/api/admin/*</code>）・CSV・外部共有モードには出さない</li>
       <li>本番では認証を戻す（Google ログインと許可リスト、または合言葉。実装済みで設定を切り替えるだけ）</li>
     </ul>
 
@@ -260,7 +260,7 @@ main section.panel{border-bottom:0}
   <div class="wrap">
     <h2>受付アプリの使い方</h2>
     <p class="lead2">朝ご飯会の受付アプリ（試用版）の画面の流れと、どこで何を入力・確認できるかのまとめ。iPad で受付し、記録は管理画面のダッシュボードで見る。</p>
-    <p class="small"><span class="badge b-tbd">試用モード</span> ログインなしで使える。URL を知っている人は誰でも管理画面（名前など）を見られるので、URL は運営の中だけで共有する。画面の写真は架空のサンプルデータ。</p>
+    <p class="small"><span class="badge b-tbd">試用モード</span> ログインなしで使える。URL を知っている人は誰でも管理画面（参加者の属性や出席の記録。名前は出さない）を見られるので、URL は運営の中だけで共有する。画面の写真は架空のサンプルデータ。</p>
 
     <h3 style="margin-top:20px">URL</h3>
     <div class="tw"><table class="types-table">
@@ -300,8 +300,8 @@ main section.panel{border-bottom:0}
       <thead><tr><th>タブ</th><th>できること</th></tr></thead>
       <tbody>
         <tr><td data-l="タブ"><b>ダッシュボード</b></td><td data-l="できること">期間（全期間・3か月・6か月・1年）と会の種類で絞り込み。主要な数字（参加した人数・はじめて来た人・リピート率・担い手・非会員・一人暮らし・杖や手押し車など）、開催ごとの新規/リピート、<b>気持ちの変化</b>、<b>地域ごとの活性度</b>（大阪府の地図と市町村×月の表。延べ参加回数・人数・はじめて・1人あたり回数・担い手を切り替え。地図は「参加のある市町村に寄せる / 大阪府全体」を切り替え、市町村を押すと人数と人口が出る）。「設定」の「デモデータを入れる」で、架空のデータで見え方を確かめられる、属性の内訳。「外部共有モード」で5人未満の値を隠し、「印刷・PDF」で企業や行政への資料にできる</td></tr>
-        <tr><td data-l="タブ"><b>開催</b></td><td data-l="できること">会の一覧と出席者（ID・名前・気持ち・退出時刻）。出席者の役割を「参加 / 準備を手伝った / 担当」に変える（担い手の数に反映）、間違えた出席の取り消し。日付を指定して会を作ることもできる</td></tr>
-        <tr><td data-l="タブ"><b>参加者</b></td><td data-l="できること">登録した人の一覧（名前・属性）。参加者・出席・開催の CSV ダウンロード（CSV には名前を含めない）</td></tr>
+        <tr><td data-l="タブ"><b>開催</b></td><td data-l="できること">会の一覧と出席者（ID・属性・気持ち・退出時刻。名前は出さない）。出席者の役割を「参加 / 準備を手伝った / 担当」に変える（担い手の数に反映）、間違えた出席の取り消し。日付を指定して会を作ることもできる</td></tr>
+        <tr><td data-l="タブ"><b>参加者</b></td><td data-l="できること">登録した人の一覧（ID・属性。名前は出さないので、ID を忘れた人を名前から探すことはできない）。参加者・出席・開催の CSV ダウンロード（CSV には名前を含めない）</td></tr>
         <tr><td data-l="タブ"><b>設定</b></td><td data-l="できること">受付で選ぶ「市町村」と「老人会」の一覧（1行に1つ。並び順＝受付の表示順）。「大阪府の市町村を読み込む」で地図と同じ43市町村が入る（名前をそろえると地図に色が付く）。老人会は受付で新しく入力した名前も自動で加わる。「受付の合言葉」は試用モードでは使わない</td></tr>
       </tbody>
     </table></div>

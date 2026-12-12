@@ -5,7 +5,7 @@ import QRCode from "qrcode";
 import { api, jpDate } from "../lib/api";
 
 type Ev = { id: number; date: string; kind: string; place: string; host: string; nextDate: string | null; kioskToken: string; attendanceCount: number; isTest: boolean };
-type Att = { id: number; role: string; checkedInAt: string; checkedOutAt: string | null; moodBefore: number | null; moodAfter: number | null; code: string; name: string | null; ageGroup: string | null; gender: string | null; town: string | null; club: string | null };
+type Att = { id: number; role: string; checkedInAt: string; checkedOutAt: string | null; moodBefore: number | null; moodAfter: number | null; code: string; ageGroup: string | null; gender: string | null; town: string | null; club: string | null };
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
 export function Events() {
@@ -102,11 +102,11 @@ function EventDetail({ ev }: { ev: Ev }) {
         <h3 className="text-xl font-bold mb-3">出席した人（{detail.data?.attendances.length ?? 0}人）</h3>
         <div className="overflow-x-auto">
           <table className="w-full text-left [&_td]:pr-4 [&_th]:pr-4 [&_td]:whitespace-nowrap">
-            <thead className="text-sm text-ink-soft"><tr><th className="py-2">ID</th><th>名前</th><th>年代</th><th>市町村</th><th>老人会</th><th>気持ち（来た→帰る）</th><th>退出</th><th>役割</th><th /></tr></thead>
+            <thead className="text-sm text-ink-soft"><tr><th className="py-2">ID</th><th>年代</th><th>市町村</th><th>老人会</th><th>気持ち（来た→帰る）</th><th>退出</th><th>役割</th><th /></tr></thead>
             <tbody>
               {detail.data?.attendances.map((a) => (
                 <tr key={a.id} className="border-t border-line">
-                  <td className="py-2 font-bold tabular-nums">{a.code}</td><td className="font-bold">{a.name ?? "—"}</td><td>{a.ageGroup ?? "—"}</td><td>{a.town ?? "—"}</td><td>{a.club ?? "—"}</td><td className="tabular-nums">{a.moodBefore ?? "—"} → {a.moodAfter ?? "—"}</td><td className="tabular-nums">{a.checkedOutAt ? new Date(a.checkedOutAt).toTimeString().slice(0, 5) : "—"}</td>
+                  <td className="py-2 font-bold tabular-nums">{a.code}</td><td>{a.ageGroup ?? "—"}</td><td>{a.town ?? "—"}</td><td>{a.club ?? "—"}</td><td className="tabular-nums">{a.moodBefore ?? "—"} → {a.moodAfter ?? "—"}</td><td className="tabular-nums">{a.checkedOutAt ? new Date(a.checkedOutAt).toTimeString().slice(0, 5) : "—"}</td>
                   <td>
                     <select value={a.role} onChange={(e) => role.mutate({ id: a.id, role: e.target.value })} className="rounded-lg border-2 border-line px-2 py-1">
                       {["参加", "準備を手伝った", "担当"].map((r) => <option key={r}>{r}</option>)}

@@ -223,9 +223,9 @@ flowchart TD
       <tbody>
         <tr><td data-l="パス"><code>GET /me</code></td><td data-l="何を">ログイン中のメール（試用モードは「認証なし」）</td></tr>
         <tr><td data-l="パス"><code>GET / PUT /kiosk-passcode</code></td><td data-l="何を">受付の合言葉が設定済みか / 設定（4文字以上）</td></tr>
-        <tr><td data-l="パス"><code>GET / POST /events</code>、<code>GET / PATCH /events/:id</code></td><td data-l="何を">会の一覧（出席数つき）・作成・詳細（出席者）・変更</td></tr>
+        <tr><td data-l="パス"><code>GET / POST /events</code>、<code>GET / PATCH /events/:id</code></td><td data-l="何を">会の一覧（出席数つき）・作成・詳細（出席者。名前は含めない）・変更</td></tr>
         <tr><td data-l="パス"><code>PATCH / DELETE /attendances/:id</code></td><td data-l="何を">出席者の役割の変更・出席の取り消し</td></tr>
-        <tr><td data-l="パス"><code>GET /participants</code></td><td data-l="何を">参加者の一覧（名前を含む）</td></tr>
+        <tr><td data-l="パス"><code>GET /participants</code></td><td data-l="何を">参加者の一覧（名前は含めない。返す項目は <code>domain/adminView.ts</code> の許可リスト）</td></tr>
         <tr><td data-l="パス"><code>GET / PUT /options</code></td><td data-l="何を">市町村・老人会の選択肢（PUT は全件入れ替え）</td></tr>
         <tr><td data-l="パス"><code>GET /report?from=&amp;to=&amp;kind=&amp;suppress=</code></td><td data-l="何を">報告書用の集計（ダッシュボードの集計＋報告書だけの指標）。<b>既定で5人未満を隠す</b>（<code>suppress=0</code> のときだけ隠さない）</td></tr>
         <tr><td data-l="パス"><code>GET /dashboard?from=&amp;to=&amp;kind=&amp;suppress=</code></td><td data-l="何を">集計（主要指標・開催ごとの推移・市町村×月・属性の内訳・気持ちの変化）。<code>suppress=1</code> で5人未満を隠す</td></tr>
