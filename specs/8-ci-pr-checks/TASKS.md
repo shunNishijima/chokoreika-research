@@ -17,6 +17,6 @@
 - [x] **4. `AGENTS.md` と `dev-rules/index.html` を更新する**
   - 実装: CI の説明、必須チェックの注記、マージの手順、未決事項を新しい運用に合わせる
   - 完了条件: 2つのファイルの内容が一致している
-- [ ] **5. main のブランチ保護を設定する（マージ後）**
+- [x] **5. main のブランチ保護を設定する（この PR の `check` が一度走った後、マージ前に設定し、この PR 自体を保護下でマージする）**
   - 実装: `gh api` で PR 必須（承認 0）・`check` 必須（strict）・force push と削除の禁止・管理者にも適用を設定する
   - 完了条件: `gh api repos/:owner/:repo/branches/main/protection` で設定を確認できる
