@@ -11,6 +11,7 @@ import { buildDashboard, nextCode } from "../domain/metrics.js";
 import { buildReport } from "../domain/report.js";
 import { CHOICES } from "../domain/choices.js";
 import { DEMO_NAME_PREFIX, DEMO_PLACE, generateDemo } from "../domain/demo.js";
+import { toAdminParticipant } from "../domain/adminView.js";
 
 // kioskOpen=true は試用モード: 受付の端末登録（合言葉）なしで使え、運営がその場で会を作れる
 type Deps = { db: Db; sessionSecret: string; kioskOpen?: boolean; authenticateAdmin: (c: Context) => Promise<string | null> };
@@ -323,7 +324,7 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
     const [ev] = await db.select().from(events).where(eq(events.id, id));
     if (!ev) return c.json({ error: "not found" }, 404);
     const rows = await db
-      .select({ id: attendances.id, role: attendances.role, checkedInAt: attendances.checkedInAt, checkedOutAt: attendances.checkedOutAt, moodBefore: attendances.moodBefore, moodAfter: attendances.moodAfter, code: participants.code, name: participants.name, ageGroup: participants.ageGroup, gender: participants.gender, town: participants.town, club: participants.club })
+      .select({ id: attendances.id, role: attendances.role, checkedInAt: attendances.checkedInAt, checkedOutAt: attendances.checkedOutAt, moodBefore: attendances.moodBefore, moodAfter: attendances.moodAfter, code: participants.code, ageGroup: participants.ageGroup, gender: participants.gender, town: participants.town, club: participants.club })
       .from(attendances).innerJoin(participants, eq(attendances.participantId, participants.id))
       .where(eq(attendances.eventId, id)).orderBy(asc(attendances.checkedInAt));
     return c.json({ event: ev, attendances: rows });
@@ -450,10 +451,14 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
     const body = z.object({ isTest: z.boolean() }).safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: "invalid" }, 400);
     const [row] = await db.update(participants).set({ isTest: body.data.isTest }).where(eq(participants.code, c.req.param("code"))).returning();
-    return row ? c.json(row) : c.json({ error: "not found" }, 404);
+    return row ? c.json(toAdminParticipant(row)) : c.json({ error: "not found" }, 404);
   });
 
-  adminApi.get("/participants", async (c) => c.json(await db.select().from(participants).where(noDemo(c) ? realPerson : undefined).orderBy(asc(participants.code))));
+  // 名前は DB にあるが管理 API には出さない（出してよい項目は domain/adminView.ts で決める）
+  adminApi.get("/participants", async (c) => {
+    const rows = await db.select().from(participants).where(noDemo(c) ? realPerson : undefined).orderBy(asc(participants.code));
+    return c.json(rows.map(toAdminParticipant));
+  });
 
   adminApi.get("/options", async (c) => c.json(await optionLists()));
   adminApi.put("/options", async (c) => {
