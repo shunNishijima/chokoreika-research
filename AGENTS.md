@@ -15,9 +15,13 @@ Codex・Claude Code・その他のコーディングエージェント、人間�
 | `reception/` | 旧試作（データは端末内） | テスト後に Cloud Run `choko-reception` へ自動デプロイ |
 | `index.html`, `design/`, `guide/`, `checkin/`, `neko/`, `dev-rules/` | 設計ノート・詳細設計・使い方・入口ページ・運用ルール解説版 | GitHub Pages で即公開 |
 | `specs/` | Issue ごとの SSOT / GAP / TASKS（`specs/_template/` がテンプレート） | GitHub Pages の公開対象に含まれる |
-| `.github/` | CI/CD（`workflows/deploy.yml`）、Issue・PR テンプレート | `deploy.yml` を変えると両サービスを再デプロイ |
+| `.github/` | CI（`workflows/ci.yml`）・CD（`workflows/deploy.yml`）、Issue・PR テンプレート | `deploy.yml` を変えると両サービスを再デプロイ |
 
-リポジトリは **public**。CI は main への push 時にテストとビルドだけを行う（**型チェックは走らない**。PR 時の CI も無い）。
+リポジトリは **public**。
+
+- **CI**（`.github/workflows/ci.yml` の `check`）: PR を作る・更新するたびに、型チェック・テスト・ビルド・migration の生成漏れ検出・旧試作のテストを行う。チェックの中身はこのファイルだけに書く。
+- **CD**（`.github/workflows/deploy.yml`）: main への push で `ci.yml` を呼び、通ったものだけを Cloud Run にデプロイする。
+- **main のブランチ保護**: PR 必須（レビュー承認は不要）、`check` が通っていて main を取り込み済みでないとマージできない、force push と削除は禁止。管理者にも適用する。
 
 ## コマンド（`app/` で実行、Node 24）
 
@@ -92,12 +96,14 @@ TASKS.md を上から1つずつ、Red → Green → Refactor で実装する（�
 
 `app/` で実行し、すべて通す。
 
-- [ ] `npm run typecheck`（CI では走らないので手元で必ず実行する）
+- [ ] `npm run typecheck`
 - [ ] `npm test`
 - [ ] `npm run build`
 - [ ] `reception/` を触ったら、リポジトリ直下で `node --test reception/core.test.js`
 - [ ] 画面を変えたら `npm run dev` で起動して確かめた（受付は iPad 横向き相当のサイズでも見る）
 - [ ] 機能・画面・指標を変えたら、恒久的な仕様を設計ノート（`index.html` の該当タブ・`design/`・使い方）に反映した
+
+CI でも同じチェック（画面確認と設計ノート以外）が走るが、手元で先に通してから push する。`schema.ts` を変えて migration を生成し忘れると CI が失敗する。
 
 ### 7. マージする
 
@@ -127,6 +133,7 @@ git pull
 - [ ] TASKS.md のチェックがすべて付いている
 - [ ] SSOT.md の受け入れ条件をすべて満たしている
 - [ ] 必須チェックがすべて通っている
+- [ ] PR の CI（`check`）が通っている（ブランチ保護により、通っていないとマージできない）
 - [ ] main を取り込み済みで衝突がない（migration 番号の衝突を含む。`git fetch origin && git merge origin/main`）
 - [ ] PR 本文の「概要・検証・既知の課題」を書いた
 - [ ] GAP.md で「別Issue」にしたものを Issue 化した
@@ -266,5 +273,4 @@ PR 本文（`.github/pull_request_template.md`）:
 
 ## 未決事項
 
-- PR 時点で CI（型チェック・テスト）を走らせるか: TBD（現状は main への push 時にテストとビルドのみ）
-- GitHub のブランチ保護で main への直接 push を止めるか: TBD（現状は保護なし）
+- なし

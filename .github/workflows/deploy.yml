@@ -1,4 +1,4 @@
-# main に push したら、テストが通ったものだけ Cloud Run に自動デプロイする（CD）。
+# main に push したら、ci.yml のチェックが通ったものだけ Cloud Run に自動デプロイする（CD）。
 # GCP の認証は Workload Identity 連携（鍵なし）。初回は app/deploy/gcp.sh setup-cd で設定する。
 name: deploy
 
@@ -40,26 +40,12 @@ jobs:
           echo "app=$(echo "$changed" | grep -qE '^(app/|\.github/workflows/deploy\.yml)' && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "reception=$(echo "$changed" | grep -qE '^(reception/|\.github/workflows/deploy\.yml)' && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: app/package-lock.json
-      - name: アプリのテストとビルド
-        working-directory: app
-        run: |
-          npm ci
-          npm test
-          npm run build
-      - name: 旧試作のテスト
-        run: node --test reception/core.test.js
+  # PR と同じチェック（型チェック・テスト・ビルド・migration の生成漏れ・旧試作のテスト）。中身は ci.yml に書く
+  ci:
+    uses: ./.github/workflows/ci.yml
 
   deploy-app:
-    needs: [changes, test]
+    needs: [changes, ci]
     if: needs.changes.outputs.app == 'true' && vars.GCP_WIF_PROVIDER != ''
     runs-on: ubuntu-latest
     steps:
@@ -76,7 +62,7 @@ jobs:
           curl -fsS "$(gcloud run services describe choko-checkin --project "${{ vars.GCP_PROJECT_ID }}" --region "${{ vars.GCP_REGION }}" --format 'value(status.url)')/api/health"
 
   deploy-reception:
-    needs: [changes, test]
+    needs: [changes, ci]
     if: needs.changes.outputs.reception == 'true' && vars.GCP_WIF_PROVIDER != ''
     runs-on: ubuntu-latest
     steps:
