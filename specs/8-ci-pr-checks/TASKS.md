@@ -7,7 +7,7 @@
   - 先に確かめること: `ci.yml` に書くコマンドを手元（`app/`）で順に実行し、今の main で全部通ること
   - 実装: `.github/workflows/ci.yml` に `pull_request` / `workflow_call` で走る `check` ジョブ（npm ci、typecheck、test、build、旧試作のテスト）を書く
   - 完了条件: Draft PR で `check` が緑になる
-- [ ] **2. migration の生成漏れ検出を足す**
+- [x] **2. migration の生成漏れ検出を足す**
   - 先に確かめること（Red）: `schema.ts` に列を1つ足して migration を生成しない状態で、検出コマンドが失敗すること。戻すと通ること
   - 実装: `ci.yml` の `check` に `db:generate` と `git status --porcelain -- server/drizzle` による検出を足す
   - 完了条件: 上の Red / Green を手元で確かめ、PR で `check` が緑

@@ -14,6 +14,8 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # drizzle-kit が対話で止まった場合などに、いつまでも待たないようにする
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,5 +35,16 @@ jobs:
       - name: ビルド
         working-directory: app
         run: npm run build
+      - name: migration の生成漏れがないか確かめる
+        working-directory: app
+        run: |
+          # schema.ts を変えたのに migration を生成・コミットしていないと、ここで新しいファイルが出る
+          npm run db:generate -w server
+          changed=$(git status --porcelain -- server/drizzle)
+          if [ -n "$changed" ]; then
+            echo "$changed"
+            echo "::error::schema.ts と migration がずれています。app/ で npm run db:generate -w server を実行し、生成されたファイルをコミットしてください"
+            exit 1
+          fi
       - name: 旧試作のテスト
         run: node --test reception/core.test.js
