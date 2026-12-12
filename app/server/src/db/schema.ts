@@ -4,7 +4,7 @@ export const participants = pgTable("participants", {
   id: serial("id").primaryKey(),
   code: text("code").notNull().unique(),
   consent: boolean("consent").notNull(),
-  // 名前は管理画面だけで表示する（同意がない人は保存しない）
+  // 名前は受付で本人に見せるためだけに使い、管理画面・管理 API には出さない（同意がない人は保存しない）
   name: text("name"),
   ageGroup: text("age_group"),
   gender: text("gender"),
