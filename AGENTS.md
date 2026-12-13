@@ -204,8 +204,7 @@ compose.ts が全部を組み立てる（composition root）。index.ts は環�
 | 組み立て | `src/compose.ts`（テストからも使う）、`src/index.ts`（環境変数を読んで起動する） | infra の実装を作って usecase に渡し、http に渡す | すべて |
 
 - **依存は内側（domain の方向）にだけ向ける。**
-- 新しく書く http のコードは drizzle を直接使わず、usecase を呼ぶ。
-- 既存の `src/http/app.ts` はルート・検証・Drizzle クエリが同居している（GAP）。**機能追加で触るルートだけ** usecase / repository に切り出す（ボーイスカウト）。全面的な書き換えは専用の Issue でしか行わない。
+- `src/http/` は usecase を呼ぶだけで、drizzle・`src/db/`・`src/infra/`・`node:crypto` を import しない（#6 で切り出し済み。`src/usecase/architecture.test.ts` が http のファイル全体を検査する）。**ルートを足すときも**、DB を使う処理は usecase と repository（port は usecase、実装は infra）に書く。
 
 ### web（`app/web/src/`）
 

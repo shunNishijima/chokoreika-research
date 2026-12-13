@@ -26,7 +26,7 @@
   - 先に書くテスト: `app/server/src/usecase/architecture.test.ts` の「http のファイル（テストを除く）は drizzle とスキーマ・DB・infra・node:crypto を import しない」（`http/kiosk.ts`・`http/adminRecords.ts` だけの検査を、`http/*.ts` 全体の検査に広げる）
   - 実装: `app/server/src/infra/attendanceRepository.ts`・`answerRepository.ts`・`demoRepository.ts`・`index.ts`、`app/server/src/http/adminReports.ts`、`app/server/src/http/app.ts`（集計系ルートと `db` を外す）、`app/server/src/compose.ts`
   - 完了条件: `npm run typecheck`・`npm test` が通る（既存の http 結合テストを含む）。`grep -rn "drizzle-orm\|db/schema\|db/client" app/server/src/http/` がテスト以外で何も出ない
-- [ ] **6. 運用ルールの記述を直す**
+- [x] **6. 運用ルールの記述を直す**
   - 先に書くテスト: なし（ドキュメント）
   - 実装: `AGENTS.md:208`、`dev-rules/index.html:399`（同じ内容で）
   - 完了条件: 2つの記述が一致し、事実と合う

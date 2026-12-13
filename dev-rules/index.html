@@ -396,7 +396,7 @@ gh run watch &lt;run-id&gt; --exit-status</code></pre>
       </tbody>
     </table>
   </div>
-  <div class="note"><b>既存の <code>src/http/app.ts</code> はルート・検証・Drizzle クエリが同居しています（GAP）。</b>機能追加で触るルートだけ usecase / repository に切り出します（ボーイスカウト）。全面的な書き換えは専用の Issue でしか行いません。</div>
+  <div class="note"><b><code>src/http/</code> は usecase を呼ぶだけで、drizzle・<code>src/db/</code>・<code>src/infra/</code>・<code>node:crypto</code> を import しません</b>（#6 で切り出し済み。<code>src/usecase/architecture.test.ts</code> が http のファイル全体を検査します）。ルートを足すときも、DB を使う処理は usecase と repository（port は usecase、実装は infra）に書きます。</div>
   <h3>web（<code>app/web/src/</code>）</h3>
   <ul>
     <li>画面（<code>.tsx</code>）は表示とイベントだけを書く。</li>
