@@ -14,7 +14,7 @@
   - 先に書くテスト: `app/server/src/usecase/adminReports.test.ts` の「デモ会場の会があれば present」「デモデータの投入は今日（Asia/Tokyo）から作り、会ごとに受付トークンを振り、参加者の ID を今の最大の続きから振り、老人会を選択肢の末尾に足す」「既にあれば何も入れず created: false」「削除はデモの会・出席・参加者だけを消し、実データは残す」
   - 実装: `app/server/src/usecase/ports.ts`（`DemoRepository`・`NewDemo`）、`app/server/src/usecase/memory.fake.ts`、`app/server/src/usecase/adminReports.ts`
   - 完了条件: `npm test -w server` が通る
-- [ ] **3. adminReports usecase: ダッシュボード・報告書**
+- [x] **3. adminReports usecase: ダッシュボード・報告書**
   - 先に書くテスト: `app/server/src/usecase/adminReports.test.ts` の「ダッシュボードは追加した質問（builtin でないもの）と回答を含めて集計する」「デモを除く指定ならデモ・テストの会と参加者、その出席・回答を除いて集計する」「hideSmall なら5人未満を隠す」「報告書は asOf を今日（Asia/Tokyo）にし、hideSmall なら5人未満を隠す」
   - 実装: `app/server/src/usecase/ports.ts`（`AttendanceRepository.list`・`AnswerRepository.list`）、`app/server/src/usecase/memory.fake.ts`、`app/server/src/usecase/adminReports.ts`
   - 完了条件: `npm test -w server` が通る

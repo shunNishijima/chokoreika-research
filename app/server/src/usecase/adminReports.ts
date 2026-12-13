@@ -2,19 +2,36 @@
 // 参加者の全列（名前を含む）は集計の関数に渡すだけで、返す値・CSV には出さない（#4）。
 import { tokyoDate } from "../domain/dates.js";
 import { DEMO_CLUBS, DEMO_PLACE, generateDemo } from "../domain/demo.js";
-import { nextCode } from "../domain/metrics.js";
-import type { DemoRepository, OptionRepository } from "./ports.js";
+import { buildDashboard, nextCode, type Range } from "../domain/metrics.js";
+import { buildReport } from "../domain/report.js";
+import type {
+  AnswerRepository, AttendanceRepository, DemoFilter, DemoRepository, EventRepository, OptionRepository, ParticipantRepository, QuestionRepository,
+} from "./ports.js";
+import type { SurveyUsecases } from "./survey.js";
+
+// 外部に出す資料で隠す少人数の区分（この人数未満）
+export const SMALL_GROUP = 5;
+// 集計の範囲。hideSmall なら SMALL_GROUP 人未満の区分を隠す
+export type ReportQuery = DemoFilter & Omit<Range, "suppressBelow"> & { hideSmall: boolean };
 
 export type AdminReportsDeps = {
+  events: EventRepository;
+  participants: ParticipantRepository;
+  attendances: AttendanceRepository;
+  questions: QuestionRepository;
+  answers: AnswerRepository;
   demo: DemoRepository;
   options: OptionRepository;
+  survey: SurveyUsecases;
   // 会の受付トークンを作る（実装は infra/crypto.ts の randomToken）
   newToken: () => string;
   now: () => Date;
 };
 export type AdminReportsUsecases = ReturnType<typeof createAdminReportsUsecases>;
 
-export function createAdminReportsUsecases({ demo, options, newToken, now }: AdminReportsDeps) {
+export function createAdminReportsUsecases(deps: AdminReportsDeps) {
+  const { events, participants, attendances, questions, answers, demo, options, survey, newToken, now } = deps;
+
   // ---------- デモデータ（ダッシュボードの見た目を確かめるためのモック。目印付きで入れ、まとめて消せる） ----------
   function demoPresent() {
     return demo.exists();
@@ -37,5 +54,30 @@ export function createAdminReportsUsecases({ demo, options, newToken, now }: Adm
     return demo.remove();
   }
 
-  return { demoPresent, addDemo, removeDemo };
+  // ---------- ダッシュボード・報告書 ----------
+  // 会・参加者・出席を、excludeDemo ならデモ・テストの記録を除いて読む
+  async function dataset(filter: DemoFilter) {
+    const [evs, ps, as] = await Promise.all([events.list(filter), participants.list(filter), attendances.list(filter)]);
+    return { events: evs, participants: ps, attendances: as };
+  }
+  const rangeOf = ({ from, to, kind, host, hideSmall }: ReportQuery): Range => ({ from, to, kind, host, suppressBelow: hideSmall ? SMALL_GROUP : undefined });
+
+  async function dashboard(q: ReportQuery) {
+    const data = await dataset(q);
+    await survey.ensureBuiltinQuestions();
+    const customQuestions = (await questions.list()).filter((x) => !x.builtin).map(({ id, title, type, options }) => ({ id, title, type, options }));
+    return buildDashboard({ ...data, customQuestions, answers: await answers.list(q) }, rangeOf(q));
+  }
+
+  // 報告書（行政・協賛企業向け）。基準日は今日（Asia/Tokyo）
+  async function report(q: ReportQuery) {
+    const data = await dataset(q);
+    const range = rangeOf(q);
+    return {
+      dashboard: buildDashboard(data, range),
+      report: buildReport(data, { ...range, asOf: tokyoDate(now()) }),
+    };
+  }
+
+  return { demoPresent, addDemo, removeDemo, dashboard, report };
 }

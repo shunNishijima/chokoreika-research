@@ -1,8 +1,9 @@
 // 出席（attendances 表）の Drizzle 実装
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, getTableColumns } from "drizzle-orm";
 import type { Db } from "../db/client.js";
-import { attendances, participants } from "../db/schema.js";
+import { attendances, events, participants } from "../db/schema.js";
 import type { AttendanceRepository } from "../usecase/ports.js";
+import { realEvent, realPerson } from "./demoFilter.js";
 
 export function drizzleAttendanceRepository(db: Db): AttendanceRepository {
   return {
@@ -34,6 +35,11 @@ export function drizzleAttendanceRepository(db: Db): AttendanceRepository {
     },
     async delete(id) {
       await db.delete(attendances).where(eq(attendances.id, id));
+    },
+    async list({ excludeDemo }) {
+      return db.select(getTableColumns(attendances))
+        .from(attendances).innerJoin(events, eq(attendances.eventId, events.id)).innerJoin(participants, eq(attendances.participantId, participants.id))
+        .where(excludeDemo ? and(realEvent, realPerson) : undefined).orderBy(asc(attendances.id));
     },
   };
 }

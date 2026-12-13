@@ -2,7 +2,7 @@
 // 一意制約や並び順は Drizzle の実装（src/infra/）と同じ振る舞いにする。
 import { DEMO_NAME_PREFIX, DEMO_PLACE } from "../domain/demo.js";
 import type {
-  AttendanceRecord, AttendanceRepository, ClubActivityRepository, DemoRepository, EventRecord, EventRepository, OptionRepository, ParticipantAttributes,
+  AnswerRepository, AttendanceRecord, AttendanceRepository, ClubActivityRepository, DemoRepository, EventRecord, EventRepository, OptionRepository, ParticipantAttributes,
   ParticipantDetail, ParticipantRecord, ParticipantRepository, Passcodes, QuestionRecord, QuestionRepository, SettingRepository,
 } from "./ports.js";
 
@@ -25,12 +25,17 @@ export function createMemoryStore() {
   const clubActivities: { id: number; club: string; name: string }[] = [];
   const participants: StoredParticipant[] = [];
   const attendances: StoredAttendance[] = [];
-  const answers: { participantId: number; questionId: number; value: string }[] = [];
+  const answers: { participantId: number; questionId: number; value: string; createdAt: Date }[] = [];
   let seq = 0;
   const nextId = () => ++seq;
   // 出席の既定値（役割は「参加」、受付時刻は今）
   const newAttendance = (eventId: number, participantId: number, moodBefore: number | null): StoredAttendance =>
     ({ id: nextId(), eventId, participantId, role: "参加", checkedInAt: new Date(), checkedOutAt: null, moodBefore, moodAfter: null });
+  // ?demo=0 で除く記録（Drizzle では infra/demoFilter.ts の realEvent・realPerson）
+  const realEvent = (e: EventRecord) => e.place !== DEMO_PLACE && !e.isTest;
+  const realPerson = (p: StoredParticipant) => !(p.name ?? "").startsWith(DEMO_NAME_PREFIX) && !p.isTest;
+  const isRealEventId = (id: number) => { const e = events.find((x) => x.id === id); return !!e && realEvent(e); };
+  const isRealPersonId = (id: number) => { const p = participants.find((x) => x.id === id); return !!p && realPerson(p); };
   const bySortId = <T extends { sort: number; id: number }>(a: T, b: T) => a.sort - b.sort || a.id - b.id;
 
   const settingRepo: SettingRepository = {
@@ -99,7 +104,7 @@ export function createMemoryStore() {
       return ev;
     },
     async list({ excludeDemo }) {
-      return events.filter((e) => !excludeDemo || (e.place !== DEMO_PLACE && !e.isTest))
+      return events.filter((e) => !excludeDemo || realEvent(e))
         .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id).map((e) => ({ ...e }));
     },
     async update(id, patch) {
@@ -127,11 +132,11 @@ export function createMemoryStore() {
       const p: StoredParticipant = { id: nextId(), code, consent: input.consent, ...input.attributes, name: input.attributes.name ?? null, isTest: false, createdAt: new Date() };
       participants.push(p);
       attendances.push(newAttendance(input.eventId, p.id, input.moodBefore));
-      answers.push(...input.answers.map((a) => ({ participantId: p.id, ...a })));
+      answers.push(...input.answers.map((a) => ({ participantId: p.id, ...a, createdAt: new Date() })));
       return { id: p.id, code: p.code, name: p.name };
     },
     async list({ excludeDemo }) {
-      return participants.filter((p) => !excludeDemo || (!(p.name ?? "").startsWith(DEMO_NAME_PREFIX) && !p.isTest))
+      return participants.filter((p) => !excludeDemo || realPerson(p))
         .sort((a, b) => a.code.localeCompare(b.code)).map(participantRow);
     },
     async setIsTest(code, isTest) {
@@ -178,6 +183,17 @@ export function createMemoryStore() {
       const i = attendances.findIndex((x) => x.id === id);
       if (i >= 0) attendances.splice(i, 1);
     },
+    async list({ excludeDemo }) {
+      return attendances.filter((a) => !excludeDemo || (isRealEventId(a.eventId) && isRealPersonId(a.participantId)))
+        .sort((a, b) => a.id - b.id).map((a) => ({ ...a }));
+    },
+  };
+
+  const answerRepo: AnswerRepository = {
+    async list({ excludeDemo }) {
+      return answers.filter((a) => !excludeDemo || isRealPersonId(a.participantId))
+        .map(({ participantId, questionId, value }) => ({ participantId, questionId, value }));
+    },
   };
 
   const demoRepo: DemoRepository = {
@@ -218,6 +234,7 @@ export function createMemoryStore() {
       clubActivities: clubActivityRepo,
       participants: participantRepo,
       attendances: attendanceRepo,
+      answers: answerRepo,
       demo: demoRepo,
     },
   };

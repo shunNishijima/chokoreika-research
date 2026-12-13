@@ -68,6 +68,8 @@ export type AttendanceRecord = {
 // 会の詳細に出す出席の行（参加者は ID と属性だけ。名前は含めない）
 export type EventAttendanceRow = Pick<AttendanceRecord, "id" | "role" | "checkedInAt" | "checkedOutAt" | "moodBefore" | "moodAfter">
   & Pick<ParticipantDetail, "code" | "ageGroup" | "gender" | "town" | "club">;
+// 追加した質問への回答
+export type AnswerRecord = { participantId: number; questionId: number; value: string };
 export type NewRegistration = {
   consent: boolean;
   attributes: Partial<ParticipantAttributes>;
@@ -162,6 +164,13 @@ export interface AttendanceRepository {
   setRole(id: number, role: string): Promise<AttendanceRecord | null>;
   // ない出席なら何もしない
   delete(id: number): Promise<void>;
+  // すべての出席（ID の昇順）。excludeDemo なら除く会（デモ会場・テストの印）か除く参加者（デモの目印・テストの印）の出席を除く
+  list(filter: DemoFilter): Promise<AttendanceRecord[]>;
+}
+
+export interface AnswerRepository {
+  // すべての回答（ID の昇順）。excludeDemo なら除く参加者（デモの目印・テストの印）の回答を除く
+  list(filter: DemoFilter): Promise<AnswerRecord[]>;
 }
 
 export interface DemoRepository {
