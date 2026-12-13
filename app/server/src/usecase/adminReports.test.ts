@@ -172,3 +172,73 @@ test("given 会と出席 / when 報告書 / then asOf を今日（Asia/Tokyo）�
   assert.deepEqual(open.report, buildReport({ events: evs, participants: ps, attendances: as }, { ...range, asOf: "2026-12-13" }));
   assert.notDeepEqual(open.dashboard.breakdowns.gender, r.dashboard.breakdowns.gender);
 });
+
+// ---------- CSV ----------
+
+const lines = (csv: string | null) => {
+  assert.ok(csv?.startsWith("﻿"));
+  return csv!.slice(1).split("\n");
+};
+
+test("given 参加者 / when participants.csv / then 名前のない許可した列を ID の昇順で出す", async () => {
+  const { store, reports } = setup();
+  await mixed(store);
+  const ls = lines(await reports.exportCsv("participants.csv", { excludeDemo: false }));
+  assert.equal(ls[0], "code,consent,ageGroup,gender,town,club,trigger,livingAlone,mobility,birthYear,createdAt");
+  assert.deepEqual(ls.slice(1).map((l) => l.split(",")[0]), ["0001", "0002", "0003", "0004"]);
+  assert.equal(ls[1], `0001,true,,男性,豊中市,,,,,,${String(new Date("2026-12-01T00:00:00Z"))}`);
+  assert.ok(!ls.join("\n").includes("一郎") && !ls.join("\n").includes(DEMO_NAME_PREFIX));
+});
+
+test("given 出席 / when attendances.csv / then 会の日付・ID の昇順で、会と参加者の ID を付けて出す", async () => {
+  const { store, reports } = setup();
+  await mixed(store);
+  const ls = lines(await reports.exportCsv("attendances.csv", { excludeDemo: false }));
+  assert.equal(ls[0], "date,kind,code,role,checkedInAt,checkedOutAt,moodBefore,moodAfter");
+  assert.deepEqual(ls.slice(1).map((l) => l.split(",").slice(0, 4).join(",")), [
+    "2026-12-01,朝ご飯会,0001,参加", "2026-12-01,朝ご飯会,0002,担当", "2026-12-01,朝ご飯会,0003,参加", "2026-12-01,朝ご飯会,0004,参加",
+    "2026-12-02,朝ご飯会,0001,参加", "2026-12-03,朝ご飯会,0002,参加",
+  ]);
+  assert.equal(ls[1], `2026-12-01,朝ご飯会,0001,参加,${String(new Date("2026-12-01T00:00:00Z"))},,3,4`);
+});
+
+test("given 追加した質問への回答 / when answers.csv / then ID・質問の並び順の昇順で、質問の見出しを付けて出す", async () => {
+  const { store, reports } = setup();
+  const { a } = await mixed(store);
+  const q2 = await store.repos.questions.create({ key: "q_first", title: "ひとこと", hint: "", type: "text", options: [], optional: true, builtin: false, sort: 50, enabled: true });
+  store.data.answers.push({ participantId: a.id, questionId: q2.id, value: "よろしく, ね", createdAt: new Date("2026-12-01T02:00:00Z") });
+  const ls = lines(await reports.exportCsv("answers.csv", { excludeDemo: false }));
+  assert.deepEqual(ls, [
+    "code,question,value,answeredAt",
+    `0001,ひとこと,"よろしく, ね",${String(new Date("2026-12-01T02:00:00Z"))}`,
+    `0001,朝ごはんは？,毎日,${String(new Date("2026-12-01T01:00:00Z"))}`,
+    `0003,朝ごはんは？,ときどき,${String(new Date("2026-12-01T01:00:00Z"))}`,
+  ]);
+});
+
+test("given 会 / when events.csv / then 会の日付の昇順で出す", async () => {
+  const { store, reports } = setup();
+  await addEvent(store, { date: "2026-12-08", host: "さくら会" });
+  const e = await addEvent(store, { date: "2026-12-01" });
+  await store.repos.events.update(e.id, { place: "公民館", nextDate: "2026-12-15" });
+  const ls = lines(await reports.exportCsv("events.csv", { excludeDemo: false }));
+  assert.equal(ls[0], "id,date,kind,place,host,nextDate");
+  assert.equal(ls[1], `${e.id},2026-12-01,朝ご飯会,公民館,みゆき会,2026-12-15`);
+  assert.ok(ls[2].includes(",2026-12-08,朝ご飯会,,さくら会,"));
+  assert.equal(ls.length, 3);
+});
+
+test("given デモ・テストの記録 / when デモを除いて CSV / then どれも実データだけ", async () => {
+  const { store, reports } = setup();
+  await mixed(store);
+  const rows = async (name: string) => lines(await reports.exportCsv(name, { excludeDemo: true })).slice(1);
+  assert.deepEqual((await rows("participants.csv")).map((l) => l.split(",")[0]), ["0001", "0002"]);
+  assert.deepEqual((await rows("attendances.csv")).map((l) => l.split(",").slice(0, 3).join(",")), ["2026-12-01,朝ご飯会,0001", "2026-12-01,朝ご飯会,0002"]);
+  assert.deepEqual((await rows("answers.csv")).map((l) => l.split(",")[0]), ["0001"]);
+  assert.deepEqual((await rows("events.csv")).map((l) => l.split(",")[1]), ["2026-12-01"]);
+});
+
+test("given ない名前 / when CSV / then null", async () => {
+  const { reports } = setup();
+  assert.equal(await reports.exportCsv("names.csv", { excludeDemo: false }), null);
+});
