@@ -117,3 +117,97 @@ test("given 出さない質問がある / when セッション / then 選択肢�
   assert.equal(s.questions.length, first.questions.length - 1);
   assert.ok(!s.questions.some((q) => q.key === "mobility"));
 });
+
+// ---------- 登録・受付・退出 ----------
+
+async function withEvent(opts: Parameters<typeof setup>[0] = {}) {
+  const ctx = setup(opts);
+  const ev = await addEvent(ctx.store, { date: "2026-12-13", host: "みゆき会", nextDate: "2026-12-20" });
+  // 追加した質問（選択式と文字）
+  ctx.store.data.questions.push(
+    { id: 501, key: "q_a", title: "朝ご飯は食べる？", hint: "", type: "single", options: ["毎日", "ときどき"], optional: false, enabled: true, builtin: false, sort: 900, createdAt: new Date() },
+    { id: 502, key: "q_b", title: "ひとこと", hint: "", type: "text", options: [], optional: true, enabled: true, builtin: false, sort: 910, createdAt: new Date() },
+    { id: 503, key: "name", title: "お名前", hint: "", type: "text", options: [], optional: false, enabled: true, builtin: true, sort: 0, createdAt: new Date() },
+  );
+  return { ...ctx, ev };
+}
+
+test("given 同意あり / when 登録 / then 4桁の ID が振られ、属性・来たときの気持ち・追加質問の回答を保存する", async () => {
+  const { store, kiosk, ev } = await withEvent();
+  const r = await kiosk.register(ev, { consent: true, name: "山田 花子", town: "A町", gender: "女性", birthYear: 1945, mood: 4, extra: { "501": "毎日", "502": "よろしく" } });
+  assert.ok(r.ok);
+  assert.equal(r.participant.code, "0001");
+  assert.equal(r.participant.name, "山田 花子");
+  const p = store.data.participants[0];
+  assert.equal(p.consent, true);
+  assert.equal(p.town, "A町");
+  assert.equal(p.gender, "女性");
+  assert.equal(p.birthYear, 1945);
+  assert.equal(p.ageGroup, null);
+  assert.deepEqual(store.data.attendances, [{ eventId: ev.id, participantId: p.id, moodBefore: 4, moodAfter: null, checkedOutAt: null }]);
+  assert.deepEqual(store.data.answers.map((a) => [a.questionId, a.value]), [[501, "毎日"], [502, "よろしく"]]);
+  const second = await kiosk.register(ev, { consent: true });
+  assert.ok(second.ok);
+  assert.equal(second.participant.code, "0002");
+});
+
+test("given 同意なし / when 名前・属性・回答付きで登録 / then 名前も属性も回答も保存しない", async () => {
+  const { store, kiosk, ev } = await withEvent();
+  const r = await kiosk.register(ev, { consent: false, name: "高橋", gender: "女性", extra: { "501": "毎日" } });
+  assert.ok(r.ok);
+  assert.equal(r.participant.name, null);
+  const p = store.data.participants[0];
+  assert.equal(p.consent, false);
+  assert.equal(p.gender, undefined);
+  assert.equal(store.data.answers.length, 0);
+  assert.equal(store.data.attendances.length, 1);
+});
+
+test("given 追加質問の回答が不正 / when 登録 / then invalid で何も保存しない", async () => {
+  const { store, kiosk, ev } = await withEvent();
+  // 選択肢にない値、ない質問、数でないキー、最初からある質問
+  for (const extra of [{ "501": "たまに" }, { "999": "x" }, { abc: "x" }, { "503": "x" }]) {
+    assert.deepEqual(await kiosk.register(ev, { consent: true, extra }), { ok: false });
+  }
+  assert.equal(store.data.participants.length, 0);
+});
+
+test("given ID が衝突 / when 登録 / then 取り直し、5回続けて失敗したら投げる", async () => {
+  let fails = 2;
+  const base = setup().store.repos.participants;
+  const flaky = { ...base, register: async (...args: Parameters<typeof base.register>) => { if (fails-- > 0) throw new Error("duplicate"); return base.register(...args); } };
+  const { kiosk, ev } = await withEvent({ override: { participants: flaky } });
+  const r = await kiosk.register(ev, { consent: true });
+  assert.ok(r.ok);
+  fails = 5;
+  await assert.rejects(kiosk.register(ev, { consent: true }), /duplicate/);
+  fails = 4;
+  assert.ok((await kiosk.register(ev, { consent: true })).ok);
+});
+
+test("given 登録済みの人 / when 受付 / then 4桁に揃えた ID で探し、初回は ok、同じ会にもう一度は already、いない ID は unknown", async () => {
+  const { store, kiosk, ev } = await withEvent();
+  const reg = await kiosk.register(ev, { consent: true, name: "佐藤" });
+  assert.ok(reg.ok);
+  const ev2 = await addEvent(store, { date: "2026-12-20", host: "みゆき会" });
+  const r = await kiosk.checkIn(ev2, "1", 3);
+  assert.equal(r.status, "ok");
+  assert.equal(r.status === "ok" && r.participant.name, "佐藤");
+  assert.equal(store.data.attendances.at(-1)!.moodBefore, 3);
+  assert.equal((await kiosk.checkIn(ev2, "0001", null)).status, "already");
+  assert.deepEqual(await kiosk.checkIn(ev2, "99", null), { status: "unknown", code: "0099" });
+});
+
+test("given 受付済みの人 / when 退出 / then 退出時刻と帰るときの気持ちを記録する。受付していなければ not-checked-in、いない ID は unknown", async () => {
+  const { store, kiosk, ev } = await withEvent();
+  const reg = await kiosk.register(ev, { consent: true, name: "鈴木", mood: 2 });
+  assert.ok(reg.ok);
+  const out = await kiosk.checkOut(ev, reg.participant.code, 5);
+  assert.equal(out.status, "ok");
+  assert.equal(store.data.attendances[0].moodAfter, 5);
+  assert.deepEqual(store.data.attendances[0].checkedOutAt, NOW);
+  const ev2 = await addEvent(store, { date: "2026-12-20", host: "みゆき会" });
+  const not = await kiosk.checkOut(ev2, reg.participant.code, null);
+  assert.equal(not.status, "not-checked-in");
+  assert.deepEqual(await kiosk.checkOut(ev2, "1234", null), { status: "unknown", code: "1234" });
+});
