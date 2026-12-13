@@ -14,7 +14,7 @@
   - 先に書くテスト: `app/server/src/usecase/kioskDevice.test.ts` の「given 合言葉が未設定 / when 端末を登録 / then 登録できない」「given 正しい合言葉 / when 端末を登録 / then 端末の目印が返り、その目印は登録済みと判定される」「given 合言葉を変えた / when 古い目印 / then 登録済みと判定されない」「given 試用モード / when 目印なし / then 登録済みとみなす」「given 合言葉を設定 / when 保存 / then ハッシュで保存され、設定済みになる」
   - 実装: `src/usecase/kioskDevice.ts`
   - 完了条件: `npm test -w server` が通る
-- [ ] **3. kiosk usecase: 会の認可、老人会・活動・会の一覧と開始、セッション**
+- [x] **3. kiosk usecase: 会の認可、老人会・活動・会の一覧と開始、セッション**
   - 先に書くテスト: `app/server/src/usecase/kiosk.test.ts` の「会の認可（端末・トークン・どちらもなし・会がない）」「活動名は保存した名前と過去の会の種類を重複なしで返す」「会の一覧は直近60日のその老人会の会だけ」「会の開始は東京の今日の日付で作り、同じ組み合わせなら既存の会を返して次回の日付を更新し、老人会を一覧に足す」「セッションは選択肢と出す質問を返す」
   - 実装: `src/usecase/kiosk.ts`
   - 完了条件: `npm test -w server` が通る
