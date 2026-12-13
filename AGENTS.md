@@ -19,7 +19,7 @@ Codex・Claude Code・その他のコーディングエージェント、人間�
 
 リポジトリは **public**。
 
-- **CI**（`.github/workflows/ci.yml` の `check`）: PR を作る・更新するたびに、型チェック・テスト・ビルド・migration の生成漏れ検出・旧試作のテストを行う。チェックの中身はこのファイルだけに書く。
+- **CI**（`.github/workflows/ci.yml` の `check`）: PR を作る・更新するたびに、ワークフローの検査（actionlint）・型チェック・テスト・ビルド・migration の生成漏れ検出・旧試作のテストを行う。チェックの中身はこのファイルだけに書く。同じ PR に続けて push すると、古い実行は自動でキャンセルされる。
 - **CD**（`.github/workflows/deploy.yml`）: main への push で `ci.yml` を呼び、通ったものだけを Cloud Run にデプロイする。
 - **main のブランチ保護**: PR 必須（レビュー承認は不要）、`check` が通っていて main を取り込み済みでないとマージできない、force push と削除は禁止。管理者にも適用する。
 

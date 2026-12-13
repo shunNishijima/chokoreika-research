@@ -23,9 +23,10 @@ jobs:
       app: ${{ steps.filter.outputs.app }}
       reception: ${{ steps.filter.outputs.reception }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       - id: filter
         env:
           BEFORE: ${{ github.event.before }}
@@ -49,12 +50,14 @@ jobs:
     if: needs.changes.outputs.app == 'true' && vars.GCP_WIF_PROVIDER != ''
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: google-github-actions/auth@v2
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_DEPLOY_SA }}
-      - uses: google-github-actions/setup-gcloud@v2
+      - uses: google-github-actions/setup-gcloud@v3
       - name: 新しいアプリをデプロイ（環境変数・秘密情報・DB接続は既存の設定を引き継ぐ）
         run: |
           gcloud run deploy choko-checkin --source app \
@@ -66,12 +69,14 @@ jobs:
     if: needs.changes.outputs.reception == 'true' && vars.GCP_WIF_PROVIDER != ''
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: google-github-actions/auth@v2
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_DEPLOY_SA }}
-      - uses: google-github-actions/setup-gcloud@v2
+      - uses: google-github-actions/setup-gcloud@v3
       - name: 旧試作をデプロイ
         run: |
           gcloud run deploy choko-reception --source reception \
