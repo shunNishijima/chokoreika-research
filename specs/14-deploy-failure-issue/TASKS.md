@@ -7,7 +7,7 @@
   - 先に確かめること（Red）: PR 上の一時ワークフロー（失敗するジョブ → `if: failure()` でスクリプトを呼ぶジョブ）を、スクリプトが無い状態で走らせると通知ジョブが失敗し、Issue が開かれないこと
   - 実装: `.github/scripts/report-deploy-failure.sh`（ラベル作成、既存 Issue へのコメント or 新規作成）
   - 完了条件: 一時ワークフローで1回目は Issue が開き、2回目（再実行）は同じ Issue にコメントが足される。確認後、テストで開いた Issue は閉じ、一時ワークフローは消す
-- [ ] **2. `deploy.yml` に通知ジョブを足す**
+- [x] **2. `deploy.yml` に通知ジョブを足す**
   - 実装: `notify-failure` ジョブ（`needs` 全ジョブ、`if: failure()`、`issues: write`、スクリプト呼び出し）
   - 完了条件: PR の `check`（actionlint）が緑
 - [ ] **3. `AGENTS.md` と `dev-rules/index.html` を更新する**
