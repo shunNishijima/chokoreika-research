@@ -23,13 +23,15 @@ jobs:
     # drizzle-kit が対話で止まった場合などに、いつまでも待たないようにする
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       # ワークフローの書き間違いを検査する（deploy.yml は main への push でしか動かないので、ここで先に見つける）
       - name: ワークフローを検査する（actionlint）
         uses: docker://rhysd/actionlint:1.7.12
         with:
           args: -color
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm

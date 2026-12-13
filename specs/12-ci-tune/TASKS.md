@@ -10,7 +10,7 @@
 - [x] **2. 古い実行のキャンセル**
   - 実装: `ci.yml` に `concurrency`（PR 番号ごと、`cancel-in-progress`。`workflow_call` では実行ごとに別グループ）を足す
   - 完了条件: PR に続けて push したとき、前の実行が cancelled になる
-- [ ] **3. actions の更新と `persist-credentials: false`**
+- [x] **3. actions の更新と `persist-credentials: false`**
   - 実装: `ci.yml`・`deploy.yml` の actions を SSOT の表のとおり上げ、checkout に `persist-credentials: false` を付ける
   - 完了条件: PR の `check` が緑。マージ後の `deploy` が成功する
 - [ ] **4. `AGENTS.md` と `dev-rules/index.html` を更新する**
