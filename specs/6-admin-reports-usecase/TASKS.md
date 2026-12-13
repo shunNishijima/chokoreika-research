@@ -6,7 +6,7 @@
 - 終わったらチェックを付けてコミットする。
 - 振る舞いを変えないリファクタリングなので、http の結合テスト（`app/server/src/http/*.test.ts`）は最初から最後まで通ったままにする。
 
-- [ ] **1. CSV の組み立てを domain に移す**
+- [x] **1. CSV の組み立てを domain に移す**
   - 先に書くテスト: `app/server/src/domain/csv.test.ts` の「先頭に BOM と列の見出しを付け、指定した列だけを指定した順で出す」「null・undefined は空、カンマ・引用符・改行を含む値は引用符で囲み、引用符は2つにする」「行がなければ見出しだけ」
   - 実装: `app/server/src/domain/csv.ts`（`csvCell`・`toCSV`）。`app/server/src/http/app.ts:33-39` から移す
   - 完了条件: `npm test -w server` が通る

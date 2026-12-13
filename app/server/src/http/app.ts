@@ -8,6 +8,7 @@ import type { Db } from "../db/client.js";
 import { answers, attendances, events, options, participants, questions } from "../db/schema.js";
 import { buildDashboard, nextCode } from "../domain/metrics.js";
 import { buildReport } from "../domain/report.js";
+import { toCSV } from "../domain/csv.js";
 import { DEMO_NAME_PREFIX, DEMO_PLACE, generateDemo } from "../domain/demo.js";
 import type { AdminEventsUsecases } from "../usecase/adminEvents.js";
 import type { AdminSurveyUsecases } from "../usecase/adminSurvey.js";
@@ -29,14 +30,6 @@ export type HttpDeps = {
   adminEvents: AdminEventsUsecases;
   adminSurvey: AdminSurveyUsecases;
 };
-
-function csvCell(v: unknown) {
-  const s = v == null ? "" : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
-function toCSV(rows: Record<string, unknown>[], cols: string[]) {
-  return "\uFEFF" + [cols.join(","), ...rows.map((r) => cols.map((c) => csvCell(r[c])).join(","))].join("\n");
-}
 
 export function createHttpApp({ db, sessionSecret, authenticateAdmin, kiosk, kioskDevice, survey, adminEvents, adminSurvey }: HttpDeps) {
   const app = new Hono();
