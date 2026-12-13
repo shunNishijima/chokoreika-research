@@ -410,7 +410,7 @@ gh run watch &lt;run-id&gt; --exit-status</code></pre>
   <p>リポジトリは <b>public</b> で、GitHub Pages も公開されています。</p>
   <ul>
     <li><b>CI</b>（<code>.github/workflows/ci.yml</code> の <code>check</code>）: PR を作る・更新するたびに、ワークフローの検査（actionlint）・型チェック・テスト・ビルド・migration の生成漏れ検出・旧試作のテストを行います。チェックの中身はこのファイルだけに書きます。同じ PR に続けて push すると、古い実行は自動でキャンセルされます。</li>
-    <li><b>CD</b>（<code>.github/workflows/deploy.yml</code>）: main への push で <code>ci.yml</code> を呼び、通ったものだけを Cloud Run にデプロイします。</li>
+    <li><b>CD</b>（<code>.github/workflows/deploy.yml</code>）: main への push で <code>ci.yml</code> を呼び、通ったものだけを Cloud Run にデプロイします。新しいリビジョンはトラフィックを流さずに作り、health（アプリは <code>/api/health</code>、旧試作は <code>/</code>）が通ってから全トラフィックを切り替えます（<code>.github/scripts/deploy-cloud-run.sh</code>）。health が通らなければ切り替えずに失敗し、本番は直前のリビジョンのまま動き続けます。このときトラフィックは直前のリビジョンに固定され、次に成功したデプロイで「最新」に戻ります。migration は health 確認の前（新しいリビジョンの起動時）に本番 DB へ適用されるので、切り替えなかった場合も残ります。</li>
     <li><b>main のブランチ保護</b>: PR 必須（レビュー承認は不要）。<code>check</code> が通っていて main を取り込み済みでないとマージできません。force push と削除は禁止で、管理者にも適用されます。</li>
   </ul>
   <div class="tbl">
