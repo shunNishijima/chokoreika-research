@@ -70,6 +70,10 @@ export type EventAttendanceRow = Pick<AttendanceRecord, "id" | "role" | "checked
   & Pick<ParticipantDetail, "code" | "ageGroup" | "gender" | "town" | "club">;
 // 追加した質問への回答
 export type AnswerRecord = { participantId: number; questionId: number; value: string };
+// CSV 出力の行（会・質問と JOIN したもの。参加者は ID だけで名前は含めない）
+export type AttendanceCsvRow = Pick<EventRecord, "date" | "kind"> & Pick<ParticipantRecord, "code">
+  & Pick<AttendanceRecord, "role" | "checkedInAt" | "checkedOutAt" | "moodBefore" | "moodAfter">;
+export type AnswerCsvRow = Pick<ParticipantRecord, "code"> & { question: string; value: string; answeredAt: Date };
 export type NewRegistration = {
   consent: boolean;
   attributes: Partial<ParticipantAttributes>;
@@ -166,11 +170,15 @@ export interface AttendanceRepository {
   delete(id: number): Promise<void>;
   // すべての出席（ID の昇順）。excludeDemo なら除く会（デモ会場・テストの印）か除く参加者（デモの目印・テストの印）の出席を除く
   list(filter: DemoFilter): Promise<AttendanceRecord[]>;
+  // attendances.csv の行を、会の日付・参加者の ID の昇順で返す（excludeDemo の除き方は list と同じ）
+  exportRows(filter: DemoFilter): Promise<AttendanceCsvRow[]>;
 }
 
 export interface AnswerRepository {
   // すべての回答（ID の昇順）。excludeDemo なら除く参加者（デモの目印・テストの印）の回答を除く
   list(filter: DemoFilter): Promise<AnswerRecord[]>;
+  // answers.csv の行を、参加者の ID・質問の並び順の昇順で返す（excludeDemo の除き方は list と同じ）
+  exportRows(filter: DemoFilter): Promise<AnswerCsvRow[]>;
 }
 
 export interface DemoRepository {

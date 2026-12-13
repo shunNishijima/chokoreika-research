@@ -1,5 +1,6 @@
 // 管理の集計系（/api/admin の demo・dashboard・report・export）。
 // 参加者の全列（名前を含む）は集計の関数に渡すだけで、返す値・CSV には出さない（#4）。
+import { toCSV } from "../domain/csv.js";
 import { tokyoDate } from "../domain/dates.js";
 import { DEMO_CLUBS, DEMO_PLACE, generateDemo } from "../domain/demo.js";
 import { buildDashboard, nextCode, type Range } from "../domain/metrics.js";
@@ -8,6 +9,16 @@ import type {
   AnswerRepository, AttendanceRepository, DemoFilter, DemoRepository, EventRepository, OptionRepository, ParticipantRepository, QuestionRepository,
 } from "./ports.js";
 import type { SurveyUsecases } from "./survey.js";
+
+// CSV 出力で出す列（許可リスト。参加者の名前の列はどれにも入れない）
+export const CSV_COLUMNS = {
+  "participants.csv": ["code", "consent", "ageGroup", "gender", "town", "club", "trigger", "livingAlone", "mobility", "birthYear", "createdAt"],
+  "attendances.csv": ["date", "kind", "code", "role", "checkedInAt", "checkedOutAt", "moodBefore", "moodAfter"],
+  "answers.csv": ["code", "question", "value", "answeredAt"],
+  "events.csv": ["id", "date", "kind", "place", "host", "nextDate"],
+} as const;
+export type CsvName = keyof typeof CSV_COLUMNS;
+const isCsvName = (name: string): name is CsvName => Object.hasOwn(CSV_COLUMNS, name);
 
 // 外部に出す資料で隠す少人数の区分（この人数未満）
 export const SMALL_GROUP = 5;
@@ -79,5 +90,21 @@ export function createAdminReportsUsecases(deps: AdminReportsDeps) {
     };
   }
 
-  return { demoPresent, addDemo, removeDemo, dashboard, report };
+  // ---------- CSV ----------
+  async function csvRows(name: CsvName, filter: DemoFilter): Promise<Record<string, unknown>[]> {
+    switch (name) {
+      case "participants.csv": return participants.list(filter);
+      case "attendances.csv": return attendances.exportRows(filter);
+      case "answers.csv": return answers.exportRows(filter); // 追加した質問への回答（名前は含めない）
+      case "events.csv": return (await events.list(filter)).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+    }
+  }
+
+  // ない名前は null
+  async function exportCsv(name: string, filter: DemoFilter) {
+    if (!isCsvName(name)) return null;
+    return toCSV(await csvRows(name, filter), CSV_COLUMNS[name]);
+  }
+
+  return { demoPresent, addDemo, removeDemo, dashboard, report, exportCsv };
 }

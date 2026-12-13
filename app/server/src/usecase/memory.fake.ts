@@ -187,12 +187,26 @@ export function createMemoryStore() {
       return attendances.filter((a) => !excludeDemo || (isRealEventId(a.eventId) && isRealPersonId(a.participantId)))
         .sort((a, b) => a.id - b.id).map((a) => ({ ...a }));
     },
+    async exportRows(filter) {
+      return (await attendanceRepo.list(filter)).map((a) => {
+        const e = events.find((x) => x.id === a.eventId)!;
+        const p = participants.find((x) => x.id === a.participantId)!;
+        return { date: e.date, kind: e.kind, code: p.code, role: a.role, checkedInAt: a.checkedInAt, checkedOutAt: a.checkedOutAt, moodBefore: a.moodBefore, moodAfter: a.moodAfter };
+      }).sort((a, b) => a.date.localeCompare(b.date) || a.code.localeCompare(b.code));
+    },
   };
 
   const answerRepo: AnswerRepository = {
     async list({ excludeDemo }) {
       return answers.filter((a) => !excludeDemo || isRealPersonId(a.participantId))
         .map(({ participantId, questionId, value }) => ({ participantId, questionId, value }));
+    },
+    async exportRows({ excludeDemo }) {
+      return answers.filter((a) => !excludeDemo || isRealPersonId(a.participantId)).map((a) => {
+        const p = participants.find((x) => x.id === a.participantId)!;
+        const q = questions.find((x) => x.id === a.questionId)!;
+        return { code: p.code, question: q.title, value: a.value, answeredAt: a.createdAt, sort: q.sort };
+      }).sort((a, b) => a.code.localeCompare(b.code) || a.sort - b.sort).map(({ sort: _, ...row }) => row);
     },
   };
 

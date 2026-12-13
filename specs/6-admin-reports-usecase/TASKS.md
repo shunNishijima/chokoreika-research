@@ -18,7 +18,7 @@
   - 先に書くテスト: `app/server/src/usecase/adminReports.test.ts` の「ダッシュボードは追加した質問（builtin でないもの）と回答を含めて集計する」「デモを除く指定ならデモ・テストの会と参加者、その出席・回答を除いて集計する」「hideSmall なら5人未満を隠す」「報告書は asOf を今日（Asia/Tokyo）にし、hideSmall なら5人未満を隠す」
   - 実装: `app/server/src/usecase/ports.ts`（`AttendanceRepository.list`・`AnswerRepository.list`）、`app/server/src/usecase/memory.fake.ts`、`app/server/src/usecase/adminReports.ts`
   - 完了条件: `npm test -w server` が通る
-- [ ] **4. adminReports usecase: CSV**
+- [x] **4. adminReports usecase: CSV**
   - 先に書くテスト: `app/server/src/usecase/adminReports.test.ts` の「4種の CSV の列と並び（名前の列はない）」「デモを除く指定なら実データだけ」「ない名前は null」
   - 実装: `app/server/src/usecase/ports.ts`（`AttendanceRepository.exportRows`・`AnswerRepository.exportRows`、CSV の行の型）、`app/server/src/usecase/memory.fake.ts`、`app/server/src/usecase/adminReports.ts`
   - 完了条件: `npm test -w server` が通る
