@@ -373,8 +373,8 @@ gh run watch &lt;run-id&gt; --exit-status</code></pre>
   <h2>Clean Architecture</h2>
   <h3>server（<code>app/server/src/</code>）</h3>
   <p>矢印は「依存する（import する）」向きです。<b>依存は内側（domain の方向）にだけ向けます。</b></p>
-  <figure class="arch" aria-label="server の層と依存の向き。http と infra が usecase に依存し、usecase が domain に依存する。全体を index.ts が組み立てる">
-    <figcaption class="root"><code>index.ts</code>（composition root）: infra の実装を作って usecase に渡し、http に渡す</figcaption>
+  <figure class="arch" aria-label="server の層と依存の向き。http と infra が usecase に依存し、usecase が domain に依存する。全体を compose.ts が組み立て、index.ts が起動する">
+    <figcaption class="root"><code>compose.ts</code>（composition root）: infra の実装を作って usecase に渡し、http に渡す。<code>index.ts</code> は環境変数を読んで起動するだけ</figcaption>
     <div class="n http"><b>http</b><code>src/http/</code><br>Hono ルート・zod 検証・レスポンス整形</div>
     <div class="n infra"><b>infra</b><code>src/infra/</code>・<code>src/db/</code><br>Drizzle による repository 実装</div>
     <div class="arr a1">呼ぶ</div>
@@ -392,7 +392,7 @@ gh run watch &lt;run-id&gt; --exit-status</code></pre>
         <tr><td><code>usecase</code></td><td><code>src/usecase/</code></td><td>domain、自分の port</td></tr>
         <tr><td><code>http</code></td><td><code>src/http/</code></td><td>usecase、domain、hono、zod</td></tr>
         <tr><td><code>infra</code></td><td><code>src/infra/</code>（既存の <code>src/db/</code> は infra 相当として当面そのまま）</td><td>usecase の port、domain、drizzle</td></tr>
-        <tr><td>組み立て</td><td><code>src/index.ts</code></td><td>すべて</td></tr>
+        <tr><td>組み立て</td><td><code>src/compose.ts</code>（テストからも使う）、<code>src/index.ts</code>（環境変数を読んで起動する）</td><td>すべて</td></tr>
       </tbody>
     </table>
   </div>

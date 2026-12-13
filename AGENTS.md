@@ -192,7 +192,7 @@ git pull
 http  ──▶  usecase  ──▶  domain
               ▲
             infra（usecase の port を実装）
-index.ts が全部を組み立てる（composition root）
+compose.ts が全部を組み立てる（composition root）。index.ts は環境変数を読んで起動するだけ
 ```
 
 | 層 | 置き場所 | 役割 | import してよいもの |
@@ -201,7 +201,7 @@ index.ts が全部を組み立てる（composition root）
 | `usecase` | `src/usecase/` | アプリケーションの処理。必要な repository のインターフェース（port）をここで定義する | domain、自分の port。**hono / drizzle は禁止** |
 | `http` | `src/http/` | Hono のルート、zod による入力検証、レスポンス整形 | usecase、domain、hono、zod |
 | `infra` | `src/infra/`（既存の `src/db/` は infra 相当として当面そのまま） | Drizzle による repository 実装。usecase の port を実装する | usecase の port、domain、drizzle |
-| 組み立て | `src/index.ts` | infra の実装を作って usecase に渡し、http に渡す | すべて |
+| 組み立て | `src/compose.ts`（テストからも使う）、`src/index.ts`（環境変数を読んで起動する） | infra の実装を作って usecase に渡し、http に渡す | すべて |
 
 - **依存は内側（domain の方向）にだけ向ける。**
 - 新しく書く http のコードは drizzle を直接使わず、usecase を呼ぶ。

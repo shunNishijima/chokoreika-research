@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { createDb, type Db } from "../db/client.js";
 import { participants } from "../db/schema.js";
 import { DEMO_NAME_PREFIX } from "../domain/demo.js";
-import { createApp } from "./app.js";
+import { createApp } from "../compose.js";
 
 let db: Db;
 let close: () => Promise<void>;

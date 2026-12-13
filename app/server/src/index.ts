@@ -7,7 +7,7 @@ import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createDb } from "./db/client.js";
-import { createApp } from "./http/app.js";
+import { createApp } from "./compose.js";
 import { authRoutes, googleVerifier, makeAdminAuthenticator, type AuthConfig } from "./http/auth.js";
 
 const env = process.env;

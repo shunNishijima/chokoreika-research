@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createDb } from "../db/client.js";
-import { createApp } from "./app.js";
+import { createApp } from "../compose.js";
 
 test("custom activity names persist by club and are included in dashboard and reports", async () => {
   const { db, close } = await createDb({ memory: true });

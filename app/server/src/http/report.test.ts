@@ -2,7 +2,7 @@
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { createDb, type Db } from "../db/client.js";
-import { createApp } from "./app.js";
+import { createApp } from "../compose.js";
 
 let db: Db;
 let close: () => Promise<void>;
