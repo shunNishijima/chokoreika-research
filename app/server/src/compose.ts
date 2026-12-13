@@ -2,8 +2,10 @@
 // 起動の副作用（環境変数・listen）は index.ts に置き、ここはテストからも使う。
 import type { Db } from "./db/client.js";
 import { createHttpApp, type AdminAuthenticator } from "./http/app.js";
-import { randomToken, scryptPasscodes } from "./infra/crypto.js";
+import { randomQuestionKey, randomToken, scryptPasscodes } from "./infra/crypto.js";
 import { createRepositories } from "./infra/index.js";
+import { createAdminEventsUsecases } from "./usecase/adminEvents.js";
+import { createAdminSurveyUsecases } from "./usecase/adminSurvey.js";
 import { createKioskUsecases } from "./usecase/kiosk.js";
 import { createKioskDeviceUsecases } from "./usecase/kioskDevice.js";
 import { createSurveyUsecases } from "./usecase/survey.js";
@@ -16,5 +18,7 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
   const survey = createSurveyUsecases(repos);
   const kioskDevice = createKioskDeviceUsecases({ settings: repos.settings, passcodes: scryptPasscodes, kioskOpen });
   const kiosk = createKioskUsecases({ ...repos, device: kioskDevice, survey, now: () => new Date(), newToken: randomToken });
-  return createHttpApp({ db, sessionSecret, authenticateAdmin, kiosk, kioskDevice, survey });
+  const adminEvents = createAdminEventsUsecases({ ...repos, newToken: randomToken });
+  const adminSurvey = createAdminSurveyUsecases({ ...repos, survey, newQuestionKey: randomQuestionKey });
+  return createHttpApp({ db, sessionSecret, authenticateAdmin, kiosk, kioskDevice, survey, adminEvents, adminSurvey });
 }

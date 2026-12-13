@@ -18,7 +18,7 @@
   - 先に書くテスト: `app/server/src/usecase/adminSurvey.test.ts` の「選択肢は重複を除いて置き換える」「質問の追加は最初からある質問を入れたうえで key を振り、並び順を最大 + 10 にする。文字の質問は選択肢を空にする」「並べ替えは 0, 10, 20 ...」「更新: ない質問は not-found、最初からある質問の種類・選択肢は builtin-locked、選択肢なし・重複は invalid-options、最初からある質問は選択肢を設定の一覧から作って返す」「削除: ない質問は not-found、最初からある質問は builtin」
   - 実装: `src/usecase/ports.ts`、`src/usecase/memory.fake.ts`、`src/usecase/adminSurvey.ts`
   - 完了条件: `npm test -w server` が通る
-- [ ] **4. infra・http・組み立てを切り替える**
+- [x] **4. infra・http・組み立てを切り替える**
   - 先に書くテスト: `app/server/src/usecase/architecture.test.ts` の「管理の登録系ルート（http/adminRecords.ts）は drizzle とスキーマ・infra・node:crypto を import しない」
   - 実装: `src/infra/*Repository.ts`（足したメソッド）、`src/infra/crypto.ts`（`randomQuestionKey`）、`src/http/adminRecords.ts`、`src/http/app.ts`（登録系ルートを外し、認証ミドルウェアの後に付ける）、`src/compose.ts`
   - 完了条件: `npm run typecheck`・`npm test` が通る（既存の http 結合テストを含む）
