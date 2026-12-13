@@ -5,7 +5,7 @@
 - [x] **1. デプロイスクリプトのテストを書く（Red）**
   - 先に書くテスト: `.github/scripts/deploy-cloud-run.test.sh` の4ケース（SSOT の「テスト」）
   - 完了条件: スクリプトが無い状態でテストが失敗する
-- [ ] **2. デプロイスクリプトを書く（Green）**
+- [x] **2. デプロイスクリプトを書く（Green）**
   - 実装: `.github/scripts/deploy-cloud-run.sh`（SSOT の 1〜5）
   - 完了条件: `bash .github/scripts/deploy-cloud-run.test.sh` が通る
 - [ ] **3. CI でテストを走らせ、`deploy.yml` からスクリプトを呼ぶ**
