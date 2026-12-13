@@ -1,0 +1,35 @@
+# TASKS 1 の確認用（#14）。確認後に消す。
+# deploy.yml の notify-failure と同じ形で、わざと失敗させて通知スクリプトを呼ぶ
+name: zz-notify-test
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  fail:
+    runs-on: ubuntu-latest
+    steps:
+      - run: exit 1
+
+  notify-failure:
+    needs: [fail]
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: 失敗を Issue で知らせる
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+          ACTOR: ${{ github.actor }}
+        run: .github/scripts/report-deploy-failure.sh
