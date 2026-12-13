@@ -26,7 +26,7 @@
   - 先に書くテスト: `app/server/src/usecase/architecture.test.ts` の「usecase は hono・drizzle・db・infra・http を import しない」「受付ルート（http/kiosk.ts）は drizzle とスキーマを import しない」
   - 実装: `src/infra/`（Drizzle の repository、`crypto.ts`、`index.ts` の `createRepositories`）、`src/http/kiosk.ts`、`src/http/app.ts`（`createHttpApp`。管理ルートは共通処理の呼び出し先だけ変える）、`src/compose.ts`（`createApp`）、`src/index.ts`。既存テスト7ファイルの `createApp` の import 元を `../compose.js` にする
   - 完了条件: `npm run typecheck`・`npm test` が通る（既存の http 結合テストを含む）
-- [ ] **6. 運用ルールの「組み立て」を更新する**
+- [x] **6. 運用ルールの「組み立て」を更新する**
   - 先に書くテスト: なし（文書のみ）
   - 実装: `AGENTS.md` と `dev-rules/index.html` の Clean Architecture に `src/compose.ts` を足す
   - 完了条件: 2つのファイルの内容が一致している
