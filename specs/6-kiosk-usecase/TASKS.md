@@ -30,7 +30,7 @@
   - 先に書くテスト: なし（文書のみ）
   - 実装: `AGENTS.md` と `dev-rules/index.html` の Clean Architecture に `src/compose.ts` を足す
   - 完了条件: 2つのファイルの内容が一致している
-- [ ] **7. 全体の確認**
+- [x] **7. 全体の確認**
   - 先に書くテスト: なし
   - 実装: `app/` で `npm run typecheck`・`npm test`・`npm run build`。main を取り込む
   - 完了条件: すべて通り、PR の `check` が通る
