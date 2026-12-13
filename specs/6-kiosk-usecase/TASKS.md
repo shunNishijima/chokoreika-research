@@ -10,7 +10,7 @@
   - 先に書くテスト: `app/server/src/usecase/survey.test.ts` の「given 初期状態 / when 質問一覧 / then 最初からある質問が入り、老人会・市町村の選択肢は設定の一覧から作られる」「given 何度呼んでも / when 初期投入 / then 重複せず、編集済みの内容を上書きしない」「given 出さない質問 / when 受付向けの一覧 / then 含めない」
   - 実装: `src/usecase/ports.ts`、`src/usecase/memory.fake.ts`（`tsconfig.json` の `exclude` に `*.fake.ts`）、`src/usecase/survey.ts`
   - 完了条件: `npm test -w server` が通る
-- [ ] **2. kioskDevice usecase（端末の登録・判定、合言葉の設定）**
+- [x] **2. kioskDevice usecase（端末の登録・判定、合言葉の設定）**
   - 先に書くテスト: `app/server/src/usecase/kioskDevice.test.ts` の「given 合言葉が未設定 / when 端末を登録 / then 登録できない」「given 正しい合言葉 / when 端末を登録 / then 端末の目印が返り、その目印は登録済みと判定される」「given 合言葉を変えた / when 古い目印 / then 登録済みと判定されない」「given 試用モード / when 目印なし / then 登録済みとみなす」「given 合言葉を設定 / when 保存 / then ハッシュで保存され、設定済みになる」
   - 実装: `src/usecase/kioskDevice.ts`
   - 完了条件: `npm test -w server` が通る
