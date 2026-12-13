@@ -242,3 +242,14 @@ test("given ない名前 / when CSV / then null", async () => {
   const { reports } = setup();
   assert.equal(await reports.exportCsv("names.csv", { excludeDemo: false }), null);
 });
+
+test("given 同じ日の会が2つ / when ダッシュボード・報告書 / then 会の推移は ID の順（作った順）に並ぶ", async () => {
+  const { store, reports } = setup();
+  const first = await addEvent(store, { date: "2026-12-05", kind: "朝ご飯会" });
+  const second = await addEvent(store, { date: "2026-12-05", kind: "映画会" });
+  const p = addPerson(store, { code: "0001" });
+  addAttendance(store, { eventId: first.id, participantId: p.id });
+  addAttendance(store, { eventId: second.id, participantId: p.id });
+  assert.deepEqual((await reports.dashboard({ excludeDemo: false, hideSmall: false })).series.map((s) => s.eventId), [first.id, second.id]);
+  assert.deepEqual((await reports.report({ excludeDemo: false, hideSmall: false })).dashboard.series.map((s) => s.eventId), [first.id, second.id]);
+});
