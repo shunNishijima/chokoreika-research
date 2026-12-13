@@ -1,5 +1,6 @@
 // 受付（iPad・ネコ受付）の処理。HTTP（Cookie・ヘッダー・ステータスコード）は知らない。
 import type { KioskDeviceUsecases } from "./kioskDevice.js";
+import { tokyoDate } from "../domain/dates.js";
 import { nextCode } from "../domain/metrics.js";
 import type {
   AttendanceRepository, ClubActivityRepository, EventRecord, EventRepository, OptionRepository, ParticipantAttributes,
@@ -39,7 +40,6 @@ const RECENT_DAYS = 60;
 // ID の衝突（同時の登録）で取り直す回数
 const REGISTER_ATTEMPTS = 5;
 const padCode = (code: string) => code.padStart(4, "0");
-const tokyoDate = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
 
 export function createKioskUsecases(deps: KioskDeps) {
   const { events, clubActivities, options, questions, participants, attendances, device, survey, now, newToken } = deps;

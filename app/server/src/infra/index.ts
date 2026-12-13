@@ -1,7 +1,9 @@
 // Drizzle による repository をまとめて作る（組み立てで使う）
 import type { Db } from "../db/client.js";
+import { drizzleAnswerRepository } from "./answerRepository.js";
 import { drizzleAttendanceRepository } from "./attendanceRepository.js";
 import { drizzleClubActivityRepository } from "./clubActivityRepository.js";
+import { drizzleDemoRepository } from "./demoRepository.js";
 import { drizzleEventRepository } from "./eventRepository.js";
 import { drizzleOptionRepository } from "./optionRepository.js";
 import { drizzleParticipantRepository } from "./participantRepository.js";
@@ -17,6 +19,8 @@ export function createRepositories(db: Db) {
     clubActivities: drizzleClubActivityRepository(db),
     participants: drizzleParticipantRepository(db),
     attendances: drizzleAttendanceRepository(db),
+    answers: drizzleAnswerRepository(db),
+    demo: drizzleDemoRepository(db),
   };
 }
 export type Repositories = ReturnType<typeof createRepositories>;

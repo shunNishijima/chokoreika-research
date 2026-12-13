@@ -68,6 +68,12 @@ export type AttendanceRecord = {
 // 会の詳細に出す出席の行（参加者は ID と属性だけ。名前は含めない）
 export type EventAttendanceRow = Pick<AttendanceRecord, "id" | "role" | "checkedInAt" | "checkedOutAt" | "moodBefore" | "moodAfter">
   & Pick<ParticipantDetail, "code" | "ageGroup" | "gender" | "town" | "club">;
+// 追加した質問への回答
+export type AnswerRecord = { participantId: number; questionId: number; value: string };
+// CSV 出力の行（会・質問と JOIN したもの。参加者は ID だけで名前は含めない）
+export type AttendanceCsvRow = Pick<EventRecord, "date" | "kind"> & Pick<ParticipantRecord, "code">
+  & Pick<AttendanceRecord, "role" | "checkedInAt" | "checkedOutAt" | "moodBefore" | "moodAfter">;
+export type AnswerCsvRow = Pick<ParticipantRecord, "code"> & { question: string; value: string; answeredAt: Date };
 export type NewRegistration = {
   consent: boolean;
   attributes: Partial<ParticipantAttributes>;
@@ -75,6 +81,14 @@ export type NewRegistration = {
   moodBefore: number | null;
   // 追加した質問への回答
   answers: { questionId: number; value: string }[];
+};
+
+// デモデータ（domain/demo.ts の generateDemo の結果に、会場・受付トークンと退出時刻を足したもの）。
+// 出席の event・person は events・people の添字
+export type NewDemo = {
+  events: NewEvent[];
+  people: Partial<ParticipantAttributes>[];
+  attendances: { event: number; person: number; role: string; moodBefore: number | null; moodAfter: number | null; checkedOutAt: Date }[];
 };
 
 export interface SettingRepository {
@@ -154,6 +168,27 @@ export interface AttendanceRepository {
   setRole(id: number, role: string): Promise<AttendanceRecord | null>;
   // ない出席なら何もしない
   delete(id: number): Promise<void>;
+  // すべての出席（ID の昇順）。excludeDemo なら除く会（デモ会場・テストの印）か除く参加者（デモの目印・テストの印）の出席を除く
+  list(filter: DemoFilter): Promise<AttendanceRecord[]>;
+  // attendances.csv の行を、会の日付・参加者の ID の昇順で返す（excludeDemo の除き方は list と同じ）
+  exportRows(filter: DemoFilter): Promise<AttendanceCsvRow[]>;
+}
+
+export interface AnswerRepository {
+  // すべての回答（ID の昇順）。excludeDemo なら除く参加者（デモの目印・テストの印）の回答を除く
+  list(filter: DemoFilter): Promise<AnswerRecord[]>;
+  // answers.csv の行を、参加者の ID・質問の並び順の昇順で返す（excludeDemo の除き方は list と同じ）
+  exportRows(filter: DemoFilter): Promise<AnswerCsvRow[]>;
+}
+
+export interface DemoRepository {
+  // デモ会場の会が1つでもあれば true
+  exists(): Promise<boolean>;
+  // 1つのトランザクションで会・参加者（同意あり）・出席を保存する。
+  // 参加者の ID は今の最大の ID から makeCode で順に振る
+  insert(demo: NewDemo, makeCode: (maxCode: string | null) => string): Promise<void>;
+  // 1つのトランザクションで、デモ会場の会（出席ごと）と、名前がデモの目印で始まる参加者（出席・回答ごと）を消す
+  remove(): Promise<void>;
 }
 
 // 合言葉のハッシュ（実装は infra/crypto.ts の scrypt）

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { CHOICES } from "../domain/choices.js";
 import type { AdminEventsUsecases } from "../usecase/adminEvents.js";
 import type { AdminSurveyUsecases } from "../usecase/adminSurvey.js";
-import { dateString, opt } from "./validation.js";
+import { dateString, demoFilter, opt } from "./validation.js";
 
 export type AdminRecordsHttpDeps = { adminEvents: AdminEventsUsecases; adminSurvey: AdminSurveyUsecases };
 
@@ -43,8 +43,6 @@ const UPDATE_QUESTION_ERRORS = {
 
 const readJson = (c: Context) => c.req.json().catch(() => null);
 const idParam = (c: Context) => Number(c.req.param("id"));
-// ?demo=0 のとき、デモデータ（会場・名前の目印付き）とテストの印が付いた記録を除く
-const demoFilter = (c: Context) => ({ excludeDemo: c.req.query("demo") === "0" });
 
 export function adminRecordsRoutes({ adminEvents, adminSurvey }: AdminRecordsHttpDeps) {
   const r = new Hono();

@@ -2,7 +2,7 @@
 // 一意制約や並び順は Drizzle の実装（src/infra/）と同じ振る舞いにする。
 import { DEMO_NAME_PREFIX, DEMO_PLACE } from "../domain/demo.js";
 import type {
-  AttendanceRecord, AttendanceRepository, ClubActivityRepository, EventRecord, EventRepository, OptionRepository, ParticipantAttributes,
+  AnswerRepository, AttendanceRecord, AttendanceRepository, ClubActivityRepository, DemoRepository, EventRecord, EventRepository, OptionRepository, ParticipantAttributes,
   ParticipantDetail, ParticipantRecord, ParticipantRepository, Passcodes, QuestionRecord, QuestionRepository, SettingRepository,
 } from "./ports.js";
 
@@ -25,12 +25,17 @@ export function createMemoryStore() {
   const clubActivities: { id: number; club: string; name: string }[] = [];
   const participants: StoredParticipant[] = [];
   const attendances: StoredAttendance[] = [];
-  const answers: { participantId: number; questionId: number; value: string }[] = [];
+  const answers: { participantId: number; questionId: number; value: string; createdAt: Date }[] = [];
   let seq = 0;
   const nextId = () => ++seq;
   // 出席の既定値（役割は「参加」、受付時刻は今）
   const newAttendance = (eventId: number, participantId: number, moodBefore: number | null): StoredAttendance =>
     ({ id: nextId(), eventId, participantId, role: "参加", checkedInAt: new Date(), checkedOutAt: null, moodBefore, moodAfter: null });
+  // ?demo=0 で除く記録（Drizzle では infra/demoFilter.ts の realEvent・realPerson）
+  const realEvent = (e: EventRecord) => e.place !== DEMO_PLACE && !e.isTest;
+  const realPerson = (p: StoredParticipant) => !(p.name ?? "").startsWith(DEMO_NAME_PREFIX) && !p.isTest;
+  const isRealEventId = (id: number) => { const e = events.find((x) => x.id === id); return !!e && realEvent(e); };
+  const isRealPersonId = (id: number) => { const p = participants.find((x) => x.id === id); return !!p && realPerson(p); };
   const bySortId = <T extends { sort: number; id: number }>(a: T, b: T) => a.sort - b.sort || a.id - b.id;
 
   const settingRepo: SettingRepository = {
@@ -99,7 +104,7 @@ export function createMemoryStore() {
       return ev;
     },
     async list({ excludeDemo }) {
-      return events.filter((e) => !excludeDemo || (e.place !== DEMO_PLACE && !e.isTest))
+      return events.filter((e) => !excludeDemo || realEvent(e))
         .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id).map((e) => ({ ...e }));
     },
     async update(id, patch) {
@@ -127,11 +132,11 @@ export function createMemoryStore() {
       const p: StoredParticipant = { id: nextId(), code, consent: input.consent, ...input.attributes, name: input.attributes.name ?? null, isTest: false, createdAt: new Date() };
       participants.push(p);
       attendances.push(newAttendance(input.eventId, p.id, input.moodBefore));
-      answers.push(...input.answers.map((a) => ({ participantId: p.id, ...a })));
+      answers.push(...input.answers.map((a) => ({ participantId: p.id, ...a, createdAt: new Date() })));
       return { id: p.id, code: p.code, name: p.name };
     },
     async list({ excludeDemo }) {
-      return participants.filter((p) => !excludeDemo || (!(p.name ?? "").startsWith(DEMO_NAME_PREFIX) && !p.isTest))
+      return participants.filter((p) => !excludeDemo || realPerson(p))
         .sort((a, b) => a.code.localeCompare(b.code)).map(participantRow);
     },
     async setIsTest(code, isTest) {
@@ -178,6 +183,58 @@ export function createMemoryStore() {
       const i = attendances.findIndex((x) => x.id === id);
       if (i >= 0) attendances.splice(i, 1);
     },
+    async list({ excludeDemo }) {
+      return attendances.filter((a) => !excludeDemo || (isRealEventId(a.eventId) && isRealPersonId(a.participantId)))
+        .sort((a, b) => a.id - b.id).map((a) => ({ ...a }));
+    },
+    async exportRows(filter) {
+      return (await attendanceRepo.list(filter)).map((a) => {
+        const e = events.find((x) => x.id === a.eventId)!;
+        const p = participants.find((x) => x.id === a.participantId)!;
+        return { date: e.date, kind: e.kind, code: p.code, role: a.role, checkedInAt: a.checkedInAt, checkedOutAt: a.checkedOutAt, moodBefore: a.moodBefore, moodAfter: a.moodAfter };
+      }).sort((a, b) => a.date.localeCompare(b.date) || a.code.localeCompare(b.code));
+    },
+  };
+
+  const answerRepo: AnswerRepository = {
+    async list({ excludeDemo }) {
+      return answers.filter((a) => !excludeDemo || isRealPersonId(a.participantId))
+        .map(({ participantId, questionId, value }) => ({ participantId, questionId, value }));
+    },
+    async exportRows({ excludeDemo }) {
+      return answers.filter((a) => !excludeDemo || isRealPersonId(a.participantId)).map((a) => {
+        const p = participants.find((x) => x.id === a.participantId)!;
+        const q = questions.find((x) => x.id === a.questionId)!;
+        return { code: p.code, question: q.title, value: a.value, answeredAt: a.createdAt, sort: q.sort };
+      }).sort((a, b) => a.code.localeCompare(b.code) || a.sort - b.sort).map(({ sort: _, ...row }) => row);
+    },
+  };
+
+  const demoRepo: DemoRepository = {
+    async exists() { return events.some((e) => e.place === DEMO_PLACE); },
+    async insert(demo, makeCode) {
+      const evs = await Promise.all(demo.events.map((e) => eventRepo.create(e)));
+      let last = participants.map((p) => p.code).sort().at(-1) ?? null;
+      const ps = demo.people.map((attrs) => {
+        last = makeCode(last);
+        if (participants.some((p) => p.code === last)) throw new Error(`duplicate code ${last}`);
+        const p: StoredParticipant = { id: nextId(), code: last, consent: true, ...attrs, name: attrs.name ?? null, isTest: false, createdAt: new Date() };
+        participants.push(p);
+        return p;
+      });
+      for (const a of demo.attendances) {
+        attendances.push({ ...newAttendance(evs[a.event].id, ps[a.person].id, a.moodBefore), role: a.role, moodAfter: a.moodAfter, checkedOutAt: a.checkedOutAt });
+      }
+    },
+    async remove() {
+      const evIds = new Set(events.filter((e) => e.place === DEMO_PLACE).map((e) => e.id));
+      const pIds = new Set(participants.filter((p) => (p.name ?? "").startsWith(DEMO_NAME_PREFIX)).map((p) => p.id));
+      const keep = <T>(arr: T[], ok: (x: T) => boolean) => arr.splice(0, arr.length, ...arr.filter(ok));
+      keep(events, (e) => !evIds.has(e.id));
+      keep(participants, (p) => !pIds.has(p.id));
+      keep(attendances, (a) => !evIds.has(a.eventId) && !pIds.has(a.participantId));
+      keep(answers, (a) => !pIds.has(a.participantId));
+    },
   };
 
   return {
@@ -191,6 +248,8 @@ export function createMemoryStore() {
       clubActivities: clubActivityRepo,
       participants: participantRepo,
       attendances: attendanceRepo,
+      answers: answerRepo,
+      demo: demoRepo,
     },
   };
 }
