@@ -15,7 +15,12 @@ export type EventRecord = {
   createdAt: Date;
 };
 export type EventSummary = Pick<EventRecord, "id" | "date" | "kind" | "place" | "host">;
-export type NewEvent = Pick<EventRecord, "date" | "kind" | "host" | "nextDate" | "kioskToken">;
+// 会場とテストの印は、受付で作る会では省く（既定は "" と false）
+export type NewEvent = Pick<EventRecord, "date" | "kind" | "host" | "nextDate" | "kioskToken"> & Partial<Pick<EventRecord, "place" | "isTest">>;
+export type EventPatch = Partial<Pick<EventRecord, "date" | "kind" | "place" | "host" | "nextDate" | "isTest">>;
+
+// 管理の一覧の ?demo=0。excludeDemo ならデモデータ（会場・名前の目印付き）とテストの印が付いた記録を除く
+export type DemoFilter = { excludeDemo: boolean };
 
 export type QuestionRecord = {
   id: number;
@@ -31,6 +36,8 @@ export type QuestionRecord = {
   createdAt: Date;
 };
 export type NewBuiltinQuestion = Pick<QuestionRecord, "key" | "title" | "hint" | "type" | "optional" | "builtin" | "sort" | "options">;
+export type NewQuestion = NewBuiltinQuestion & Pick<QuestionRecord, "enabled">;
+export type QuestionPatch = Partial<Pick<QuestionRecord, "title" | "hint" | "optional" | "enabled" | "type" | "options">>;
 
 // 受付で聞く属性（最初からある質問の答え）。同意しない人は保存しない
 export type ParticipantAttributes = {
@@ -45,6 +52,22 @@ export type ParticipantAttributes = {
   birthYear: number | null;
 };
 export type ParticipantRecord = { id: number; code: string; name: string | null };
+// 参加者の全列（管理で使う）。名前を含むので、管理 API に出すときは domain/adminView.ts の toAdminParticipant を通す
+export type ParticipantDetail = ParticipantRecord & Omit<ParticipantAttributes, "name"> & { consent: boolean; isTest: boolean; createdAt: Date };
+
+export type AttendanceRecord = {
+  id: number;
+  eventId: number;
+  participantId: number;
+  role: string;
+  checkedInAt: Date;
+  checkedOutAt: Date | null;
+  moodBefore: number | null;
+  moodAfter: number | null;
+};
+// 会の詳細に出す出席の行（参加者は ID と属性だけ。名前は含めない）
+export type EventAttendanceRow = Pick<AttendanceRecord, "id" | "role" | "checkedInAt" | "checkedOutAt" | "moodBefore" | "moodAfter">
+  & Pick<ParticipantDetail, "code" | "ageGroup" | "gender" | "town" | "club">;
 export type NewRegistration = {
   consent: boolean;
   attributes: Partial<ParticipantAttributes>;
@@ -64,6 +87,8 @@ export interface OptionRepository {
   lists(): Promise<OptionLists>;
   // 老人会を一覧の末尾に足す（あれば何もしない）
   addClub(label: string): Promise<void>;
+  // 一覧を丸ごと置き換える（1つのトランザクションで。渡した順に並べる。重複は渡さない）
+  replaceAll(lists: OptionLists): Promise<void>;
 }
 
 export interface QuestionRepository {
@@ -72,6 +97,15 @@ export interface QuestionRepository {
   // 並び順（sort, id）で返す
   list(): Promise<QuestionRecord[]>;
   findByIds(ids: number[]): Promise<QuestionRecord[]>;
+  findById(id: number): Promise<QuestionRecord | null>;
+  // 並び順の最大（質問がなければ null）
+  maxSort(): Promise<number | null>;
+  create(input: NewQuestion): Promise<QuestionRecord>;
+  update(id: number, patch: QuestionPatch): Promise<QuestionRecord>;
+  // 回答も一緒に消える
+  delete(id: number): Promise<void>;
+  // 渡した順に並び順を 0, 10, 20 ... にする（1つのトランザクションで）
+  reorder(ids: number[]): Promise<void>;
 }
 
 export interface EventRepository {
@@ -83,6 +117,10 @@ export interface EventRepository {
   findByDateHostKind(date: string, host: string, kind: string): Promise<EventRecord | null>;
   setNextDate(id: number, nextDate: string): Promise<void>;
   create(input: NewEvent): Promise<EventRecord>;
+  // 新しい順（date, id の降順）で返す
+  list(filter: DemoFilter): Promise<EventRecord[]>;
+  // 渡した項目だけ更新する。ない会は null
+  update(id: number, patch: EventPatch): Promise<EventRecord | null>;
 }
 
 export interface ClubActivityRepository {
@@ -97,6 +135,10 @@ export interface ParticipantRepository {
   // 1つのトランザクションで、ID を振って参加者・出席・回答を保存する。
   // ID は今の最大の ID から makeCode で作る。ID が衝突したら投げる（呼び出し側が取り直す）
   register(input: NewRegistration, makeCode: (maxCode: string | null) => string): Promise<ParticipantRecord>;
+  // ID の昇順で返す。excludeDemo なら名前がデモの目印で始まる人とテストの人を除く
+  list(filter: DemoFilter): Promise<ParticipantDetail[]>;
+  // テストの印を変える。ない ID は null
+  setIsTest(code: string, isTest: boolean): Promise<ParticipantDetail | null>;
 }
 
 export interface AttendanceRepository {
@@ -104,6 +146,14 @@ export interface AttendanceRepository {
   checkIn(eventId: number, participantId: number, moodBefore: number | null): Promise<boolean>;
   // 退出を記録する。その会の出席がなければ false
   checkOut(eventId: number, participantId: number, out: { at: Date; moodAfter: number | null }): Promise<boolean>;
+  // 会ごとの出席数（出席のない会は含めない）
+  countByEvent(): Promise<Map<number, number>>;
+  // その会の出席を受付時刻の昇順で返す
+  listByEvent(eventId: number): Promise<EventAttendanceRow[]>;
+  // 役割を変える。ない出席は null
+  setRole(id: number, role: string): Promise<AttendanceRecord | null>;
+  // ない出席なら何もしない
+  delete(id: number): Promise<void>;
 }
 
 // 合言葉のハッシュ（実装は infra/crypto.ts の scrypt）

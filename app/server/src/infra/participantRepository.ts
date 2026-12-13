@@ -1,8 +1,9 @@
 // 参加者（participants 表）の Drizzle 実装。登録は出席・回答と1つのトランザクションで保存する
-import { eq, max } from "drizzle-orm";
+import { asc, eq, max } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { answers, attendances, participants } from "../db/schema.js";
 import type { ParticipantRepository } from "../usecase/ports.js";
+import { realPerson } from "./demoFilter.js";
 
 export function drizzleParticipantRepository(db: Db): ParticipantRepository {
   return {
@@ -19,6 +20,13 @@ export function drizzleParticipantRepository(db: Db): ParticipantRepository {
         if (input.answers.length) await tx.insert(answers).values(input.answers.map((a) => ({ participantId: p.id, ...a })));
         return p;
       });
+    },
+    async list({ excludeDemo }) {
+      return db.select().from(participants).where(excludeDemo ? realPerson : undefined).orderBy(asc(participants.code));
+    },
+    async setIsTest(code, isTest) {
+      const [row] = await db.update(participants).set({ isTest }).where(eq(participants.code, code)).returning();
+      return row ?? null;
     },
   };
 }

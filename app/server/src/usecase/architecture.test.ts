@@ -27,3 +27,13 @@ test("given 受付ルート（http/kiosk.ts） / when import を調べる / then
     assert.ok(!/^\.\.\/(db|infra)\//.test(spec), `http/kiosk.ts が ${spec} を import している`);
   }
 });
+
+test("given 管理の登録系ルート（http/adminRecords.ts） / when import を調べる / then drizzle とスキーマ・infra・node:crypto を import しない", () => {
+  const specs = importsOf("http/adminRecords.ts");
+  assert.ok(specs.includes("hono"));
+  for (const spec of specs) {
+    assert.ok(!/^drizzle-orm(\/|$)/.test(spec), `http/adminRecords.ts が ${spec} を import している`);
+    assert.ok(!/^\.\.\/(db|infra)\//.test(spec), `http/adminRecords.ts が ${spec} を import している`);
+    assert.ok(!/^(node:)?crypto$/.test(spec), `http/adminRecords.ts が ${spec} を import している`);
+  }
+});
