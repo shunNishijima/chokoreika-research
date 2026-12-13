@@ -15,7 +15,7 @@ Codex・Claude Code・その他のコーディングエージェント、人間�
 | `reception/` | 旧試作（データは端末内） | テスト後に Cloud Run `choko-reception` へ自動デプロイ |
 | `index.html`, `design/`, `guide/`, `checkin/`, `neko/`, `dev-rules/` | 設計ノート・詳細設計・使い方・入口ページ・運用ルール解説版 | GitHub Pages で即公開 |
 | `specs/` | Issue ごとの SSOT / GAP / TASKS（`specs/_template/` がテンプレート） | GitHub Pages の公開対象に含まれる |
-| `.github/` | CI（`workflows/ci.yml`）・CD（`workflows/deploy.yml`）、Issue・PR テンプレート | `deploy.yml` を変えると両サービスを再デプロイ |
+| `.github/` | CI（`workflows/ci.yml`）・CD（`workflows/deploy.yml`）、ワークフローから呼ぶスクリプト（`scripts/`）、Issue・PR テンプレート | `deploy.yml` を変えると両サービスを再デプロイ |
 
 リポジトリは **public**。
 
@@ -124,7 +124,7 @@ git pull
   gh run watch <run-id> --exit-status
   ```
 - ドキュメントだけの変更では `deploy` は動かない（GitHub Pages の公開だけ）。
-- 失敗したら、原因と対応を Issue に書いて人に知らせる。
+- 失敗すると、`deploy` の `notify-failure` ジョブが `deploy-failure` ラベルの Issue を自動で開く（開いているものがあればコメントを足す）。原因と対応をその Issue に書き、直して `deploy` が成功したら閉じる。
 
 ### マージ条件
 
