@@ -81,3 +81,25 @@ jobs:
         run: |
           gcloud run deploy choko-reception --source reception \
             --project "${{ vars.GCP_PROJECT_ID }}" --region "${{ vars.GCP_REGION }}" --quiet
+
+  # どれかのジョブ（CI を含む）が失敗したら、Issue で知らせる。処理は .github/scripts/report-deploy-failure.sh
+  # 成功・スキップ（変更なし）・キャンセルでは動かない
+  notify-failure:
+    needs: [changes, ci, deploy-app, deploy-reception]
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: 失敗を Issue で知らせる
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+          ACTOR: ${{ github.actor }}
+        run: .github/scripts/report-deploy-failure.sh

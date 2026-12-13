@@ -219,7 +219,7 @@ git pull</code></pre>
   <p class="small muted">worktree を先に外しておくと、<code>--delete-branch</code> がローカルのブランチも消せます。</p>
 
   <h3>8. マージ後</h3>
-  <p><code>app/</code>・<code>reception/</code>・<code>deploy.yml</code> を変えたときは、GitHub Actions の <code>deploy</code> が成功したのを確かめます。ドキュメントだけの変更では <code>deploy</code> は動きません（GitHub Pages の公開だけ）。失敗したら原因と対応を Issue に書いて人に知らせます。</p>
+  <p><code>app/</code>・<code>reception/</code>・<code>deploy.yml</code> を変えたときは、GitHub Actions の <code>deploy</code> が成功したのを確かめます。ドキュメントだけの変更では <code>deploy</code> は動きません（GitHub Pages の公開だけ）。失敗すると、<code>deploy</code> の <code>notify-failure</code> ジョブが <code>deploy-failure</code> ラベルの Issue を自動で開きます（開いているものがあればコメントを足します）。原因と対応をその Issue に書き、直して <code>deploy</code> が成功したら閉じます。</p>
 <pre><code>gh run list --workflow deploy.yml --branch main --limit 1
 gh run watch &lt;run-id&gt; --exit-status</code></pre>
 </section>
@@ -421,7 +421,7 @@ gh run watch &lt;run-id&gt; --exit-status</code></pre>
         <tr><td><code>reception/</code></td><td>旧試作（データは端末内）</td><td>テスト後に Cloud Run <code>choko-reception</code> へ自動デプロイ</td></tr>
         <tr><td><code>index.html</code> <code>design/</code> <code>guide/</code> <code>checkin/</code> <code>neko/</code> <code>dev-rules/</code></td><td>設計ノート・詳細設計・使い方・入口ページ・このページ</td><td>GitHub Pages で即公開</td></tr>
         <tr><td><code>specs/</code></td><td>Issue ごとの SSOT / GAP / TASKS（<code>specs/_template/</code> がテンプレート）</td><td>GitHub Pages の公開対象に含まれる</td></tr>
-        <tr><td><code>.github/</code></td><td>CI（<code>workflows/ci.yml</code>）・CD（<code>workflows/deploy.yml</code>）、Issue・PR テンプレート</td><td><code>deploy.yml</code> を変えると両サービスを再デプロイ</td></tr>
+        <tr><td><code>.github/</code></td><td>CI（<code>workflows/ci.yml</code>）・CD（<code>workflows/deploy.yml</code>）、ワークフローから呼ぶスクリプト（<code>scripts/</code>）、Issue・PR テンプレート</td><td><code>deploy.yml</code> を変えると両サービスを再デプロイ</td></tr>
         <tr><td><code>AGENTS.md</code> / <code>CLAUDE.md</code></td><td>運用ルールの正本と、Claude Code 用の読み込み（<a href="#agents">下記</a>）</td><td>なし</td></tr>
       </tbody>
     </table>
