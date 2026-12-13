@@ -18,7 +18,7 @@
   - 先に書くテスト: `app/server/src/usecase/kiosk.test.ts` の「会の認可（端末・トークン・どちらもなし・会がない）」「活動名は保存した名前と過去の会の種類を重複なしで返す」「会の一覧は直近60日のその老人会の会だけ」「会の開始は東京の今日の日付で作り、同じ組み合わせなら既存の会を返して次回の日付を更新し、老人会を一覧に足す」「セッションは選択肢と出す質問を返す」
   - 実装: `src/usecase/kiosk.ts`
   - 完了条件: `npm test -w server` が通る
-- [ ] **4. kiosk usecase: 登録・受付・退出**
+- [x] **4. kiosk usecase: 登録・受付・退出**
   - 先に書くテスト: `app/server/src/usecase/kiosk.test.ts` の「同意ありは属性と追加質問の回答を保存する」「同意なしは属性も回答も保存しない」「追加質問の回答が不正なら invalid」「ID が衝突したら取り直し、5回続けて失敗したら投げる」「受付は unknown / ok / already」「退出は unknown / not-checked-in / ok（時刻と気持ち）」
   - 実装: `src/usecase/kiosk.ts`
   - 完了条件: `npm test -w server` が通る
