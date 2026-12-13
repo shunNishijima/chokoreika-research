@@ -30,7 +30,7 @@
   - 先に書くテスト: なし（ドキュメント）
   - 実装: `AGENTS.md:208`、`dev-rules/index.html:399`（同じ内容で）
   - 完了条件: 2つの記述が一致し、事実と合う
-- [ ] **7. 全体の確認**
+- [x] **7. 全体の確認**
   - 先に書くテスト: なし
   - 実装: `app/` で `npm run typecheck`・`npm test`・`npm run build`。main を取り込む
   - 完了条件: すべて通り、PR の `check` が通る

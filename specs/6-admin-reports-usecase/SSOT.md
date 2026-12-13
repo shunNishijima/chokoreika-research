@@ -20,15 +20,15 @@
 
 ## 受け入れ条件
 
-- [ ] `src/http/` のどのファイル（テストを除く）も `drizzle-orm`・`../db/*`・`../infra/*`・`node:crypto` を import しない（`src/usecase/architecture.test.ts` で `http/*.ts` 全体を確認）
-- [ ] `createHttpApp` の deps に `db` がない
-- [ ] 集計系の usecase は repository の fake（メモリ実装）を渡す単体テストを持つ（`src/usecase/*.test.ts`）
-- [ ] CSV の組み立て（`toCSV`・`csvCell`）は domain の純粋関数で、単体テストを持つ（`src/domain/*.test.ts`）
-- [ ] `?demo=0` の SQL 条件は `src/infra/demoFilter.ts` の1か所だけにある（`src/http/` に残さない）
-- [ ] デモデータの受付トークンは deps で受け取る（実装は `src/infra/crypto.ts` の `randomToken`）。デモデータの投入・削除は repository 側で1トランザクション
-- [ ] 既存の http 結合テスト（`http/adminNoNames.test.ts`・`http/report.test.ts`・`http/demo.test.ts` を含む）がすべて通る。テストを消したり弱めたりしない
-- [ ] `npm run typecheck`・`npm test`・`npm run build` が通る
-- [ ] AGENTS.md と `dev-rules/index.html` の「既存の `src/http/app.ts` はルート・検証・Drizzle クエリが同居している（GAP）」を、事実に合わせて同じ内容で直す
+- [x] `src/http/` のどのファイル（テストを除く）も `drizzle-orm`・`../db/*`・`../infra/*`・`node:crypto` を import しない（`src/usecase/architecture.test.ts` で `http/*.ts` 全体を確認）
+- [x] `createHttpApp` の deps に `db` がない
+- [x] 集計系の usecase は repository の fake（メモリ実装）を渡す単体テストを持つ（`src/usecase/*.test.ts`）
+- [x] CSV の組み立て（`toCSV`・`csvCell`）は domain の純粋関数で、単体テストを持つ（`src/domain/*.test.ts`）
+- [x] `?demo=0` の SQL 条件は `src/infra/demoFilter.ts` の1か所だけにある（`src/http/` に残さない）
+- [x] デモデータの受付トークンは deps で受け取る（実装は `src/infra/crypto.ts` の `randomToken`）。デモデータの投入・削除は repository 側で1トランザクション
+- [x] 既存の http 結合テスト（`http/adminNoNames.test.ts`・`http/report.test.ts`・`http/demo.test.ts` を含む）がすべて通る。テストを消したり弱めたりしない
+- [x] `npm run typecheck`・`npm test`・`npm run build` が通る
+- [x] AGENTS.md と `dev-rules/index.html` の「既存の `src/http/app.ts` はルート・検証・Drizzle クエリが同居している（GAP）」を、事実に合わせて同じ内容で直す
 
 ## 仕様
 
@@ -72,6 +72,8 @@ CSV の列と並び（変えない。名前の列はどれにもない）:
 | 組み立て | `src/compose.ts` | `adminReports` を作って `createHttpApp` に渡す（`createApp` の引数は変えない） |
 
 - `?demo=0` で除く範囲は今と同じ: 会はデモ会場・テストの印、参加者は名前がデモの目印で始まる人・テストの印、出席は除いた会か除いた参加者のもの、回答は除いた参加者のもの。これまで http がメモリ上で行っていた絞り込み（`dropDemo`）は、infra の SQL 条件（`realEvent`・`realPerson`）で読み出すときに行う。
+- 集計の関数に渡す会・参加者・出席は ID の昇順（作った順）にそろえる。これまでの読み出しは並びを指定しておらず、実際には作った順で返っていたため、同じ日の会の推移などの並びを変えないようにする。
+- 今日の日付（`Asia/Tokyo`）は受付と共有する `src/domain/dates.ts` の `tokyoDate`。`?demo=0` の読み取りは管理の登録系と共有する `src/http/validation.ts` の `demoFilter`。
 - 参加者の全列（名前を含む `ParticipantDetail`）は usecase の中で集計の関数に渡すだけで、レスポンス・CSV には出さない（CSV の列は許可した列だけ）。
 
 ### データ
