@@ -6,7 +6,7 @@
 - 終わったらチェックを付けてコミットする。
 - 振る舞いを変えないリファクタリングなので、http の結合テスト（`app/server/src/http/*.test.ts`）は最初から最後まで通ったままにする。
 
-- [ ] **1. port と fake を用意し、survey usecase（選択肢リスト・質問の初期投入と一覧）を作る**
+- [x] **1. port と fake を用意し、survey usecase（選択肢リスト・質問の初期投入と一覧）を作る**
   - 先に書くテスト: `app/server/src/usecase/survey.test.ts` の「given 初期状態 / when 質問一覧 / then 最初からある質問が入り、老人会・市町村の選択肢は設定の一覧から作られる」「given 何度呼んでも / when 初期投入 / then 重複せず、編集済みの内容を上書きしない」「given 出さない質問 / when 受付向けの一覧 / then 含めない」
   - 実装: `src/usecase/ports.ts`、`src/usecase/memory.fake.ts`（`tsconfig.json` の `exclude` に `*.fake.ts`）、`src/usecase/survey.ts`
   - 完了条件: `npm test -w server` が通る
