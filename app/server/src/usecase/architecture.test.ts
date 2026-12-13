@@ -19,21 +19,18 @@ test("given usecase のファイル / when import を調べる / then hono・dri
   }
 });
 
-test("given 受付ルート（http/kiosk.ts） / when import を調べる / then drizzle とスキーマ・infra を import しない", () => {
-  const specs = importsOf("http/kiosk.ts");
-  assert.ok(specs.includes("hono"));
-  for (const spec of specs) {
-    assert.ok(!/^drizzle-orm(\/|$)/.test(spec), `http/kiosk.ts が ${spec} を import している`);
-    assert.ok(!/^\.\.\/(db|infra)\//.test(spec), `http/kiosk.ts が ${spec} を import している`);
+test("given http のファイル（テストを除く） / when import を調べる / then drizzle とスキーマ・DB・infra・node:crypto を import しない", () => {
+  const files = readdirSync(path.join(src, "http")).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
+  // ルートのファイルがあり、import を読み取れている（hono を import している）ことも確かめる
+  for (const f of ["app.ts", "kiosk.ts", "adminRecords.ts", "adminReports.ts"]) {
+    assert.ok(files.includes(f), `http/${f} がない`);
+    assert.ok(importsOf(`http/${f}`).includes("hono"), `http/${f} の import を読み取れない`);
   }
-});
-
-test("given 管理の登録系ルート（http/adminRecords.ts） / when import を調べる / then drizzle とスキーマ・infra・node:crypto を import しない", () => {
-  const specs = importsOf("http/adminRecords.ts");
-  assert.ok(specs.includes("hono"));
-  for (const spec of specs) {
-    assert.ok(!/^drizzle-orm(\/|$)/.test(spec), `http/adminRecords.ts が ${spec} を import している`);
-    assert.ok(!/^\.\.\/(db|infra)\//.test(spec), `http/adminRecords.ts が ${spec} を import している`);
-    assert.ok(!/^(node:)?crypto$/.test(spec), `http/adminRecords.ts が ${spec} を import している`);
+  for (const f of files) {
+    for (const spec of importsOf(`http/${f}`)) {
+      assert.ok(!/^drizzle-orm(\/|$)/.test(spec), `http/${f} が ${spec} を import している`);
+      assert.ok(!/^\.\.\/(db|infra)\//.test(spec), `http/${f} が ${spec} を import している`);
+      assert.ok(!/^(node:)?crypto$/.test(spec), `http/${f} が ${spec} を import している`);
+    }
   }
 });
