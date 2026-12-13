@@ -96,3 +96,62 @@ test("given 会と出席 / when 会の詳細 / then 会と、受付時刻の順�
   assert.ok(!JSON.stringify(detail).includes("山田"));
   assert.equal(await admin.eventDetail(ev.id + 100), null);
 });
+
+// ---------- 出席 ----------
+
+test("given 出席 / when 役割を変える / then 変えた出席を返す。ない出席は null", async () => {
+  const { store, admin } = setup();
+  const ev = await addEvent(store, { date: "2026-12-01" });
+  const p = addPerson(store, { code: "0001" });
+  const a = addAttendance(store, { eventId: ev.id, participantId: p.id, checkedInAt: new Date() });
+  const row = await admin.setAttendanceRole(a.id, "担当");
+  assert.ok(row);
+  assert.deepEqual([row.id, row.eventId, row.participantId, row.role], [a.id, ev.id, p.id, "担当"]);
+  assert.equal(store.data.attendances[0].role, "担当");
+  assert.equal(await admin.setAttendanceRole(a.id + 100, "担当"), null);
+});
+
+test("given 出席 / when 消す / then なくなる。ない出席を消しても投げない", async () => {
+  const { store, admin } = setup();
+  const ev = await addEvent(store, { date: "2026-12-01" });
+  const p = addPerson(store, { code: "0001" });
+  const a = addAttendance(store, { eventId: ev.id, participantId: p.id, checkedInAt: new Date() });
+  await admin.deleteAttendance(a.id);
+  assert.equal(store.data.attendances.length, 0);
+  await admin.deleteAttendance(a.id);
+});
+
+// ---------- 参加者 ----------
+
+test("given 参加者 / when 参加者の一覧 / then ID の順で、名前を含まない管理用の項目だけを返す", async () => {
+  const { store, admin } = setup();
+  addPerson(store, { code: "0002", name: "佐藤" });
+  addPerson(store, { code: "0001", name: "山田 花子", town: "A町" });
+  const list = await admin.listParticipants({ excludeDemo: false });
+  assert.deepEqual(list.map((p) => p.code), ["0001", "0002"]);
+  assert.deepEqual(Object.keys(list[0]).sort(), ["ageGroup", "birthYear", "club", "code", "consent", "createdAt", "gender", "id", "isTest", "livingAlone", "mobility", "town", "trigger"]);
+  assert.equal(list[0].town, "A町");
+  assert.equal(list[1].town, null);
+  assert.ok(!JSON.stringify(list).includes("山田") && !JSON.stringify(list).includes("佐藤"));
+});
+
+test("given デモの人とテストの人 / when デモを除いて参加者の一覧 / then 実際の人だけ（名前のない人は残す）", async () => {
+  const { store, admin } = setup();
+  addPerson(store, { code: "0001", name: "山田" });
+  addPerson(store, { code: "0002", name: null });
+  addPerson(store, { code: "0003", name: `${DEMO_NAME_PREFIX}田中 花子` });
+  addPerson(store, { code: "0004", name: "試し", isTest: true });
+  assert.deepEqual((await admin.listParticipants({ excludeDemo: true })).map((p) => p.code), ["0001", "0002"]);
+  assert.equal((await admin.listParticipants({ excludeDemo: false })).length, 4);
+});
+
+test("given 参加者 / when テストの印を変える / then 変えた参加者を名前なしで返す。ない ID は null", async () => {
+  const { store, admin } = setup();
+  addPerson(store, { code: "0001", name: "山田 花子" });
+  const p = await admin.setParticipantTest("0001", true);
+  assert.ok(p);
+  assert.equal(p.isTest, true);
+  assert.equal("name" in p, false);
+  assert.equal(store.data.participants[0].isTest, true);
+  assert.equal(await admin.setParticipantTest("9999", true), null);
+});
