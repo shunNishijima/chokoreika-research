@@ -77,6 +77,14 @@ export type NewRegistration = {
   answers: { questionId: number; value: string }[];
 };
 
+// デモデータ（domain/demo.ts の generateDemo の結果に、会場・受付トークンと退出時刻を足したもの）。
+// 出席の event・person は events・people の添字
+export type NewDemo = {
+  events: NewEvent[];
+  people: Partial<ParticipantAttributes>[];
+  attendances: { event: number; person: number; role: string; moodBefore: number | null; moodAfter: number | null; checkedOutAt: Date }[];
+};
+
 export interface SettingRepository {
   get(key: string): Promise<string | null>;
   set(key: string, value: string): Promise<void>;
@@ -154,6 +162,16 @@ export interface AttendanceRepository {
   setRole(id: number, role: string): Promise<AttendanceRecord | null>;
   // ない出席なら何もしない
   delete(id: number): Promise<void>;
+}
+
+export interface DemoRepository {
+  // デモ会場の会が1つでもあれば true
+  exists(): Promise<boolean>;
+  // 1つのトランザクションで会・参加者（同意あり）・出席を保存する。
+  // 参加者の ID は今の最大の ID から makeCode で順に振る
+  insert(demo: NewDemo, makeCode: (maxCode: string | null) => string): Promise<void>;
+  // 1つのトランザクションで、デモ会場の会（出席ごと）と、名前がデモの目印で始まる参加者（出席・回答ごと）を消す
+  remove(): Promise<void>;
 }
 
 // 合言葉のハッシュ（実装は infra/crypto.ts の scrypt）

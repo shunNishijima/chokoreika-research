@@ -10,7 +10,7 @@
   - 先に書くテスト: `app/server/src/domain/csv.test.ts` の「先頭に BOM と列の見出しを付け、指定した列だけを指定した順で出す」「null・undefined は空、カンマ・引用符・改行を含む値は引用符で囲み、引用符は2つにする」「行がなければ見出しだけ」
   - 実装: `app/server/src/domain/csv.ts`（`csvCell`・`toCSV`）。`app/server/src/http/app.ts:33-39` から移す
   - 完了条件: `npm test -w server` が通る
-- [ ] **2. adminReports usecase: デモデータの有無・投入・削除**
+- [x] **2. adminReports usecase: デモデータの有無・投入・削除**
   - 先に書くテスト: `app/server/src/usecase/adminReports.test.ts` の「デモ会場の会があれば present」「デモデータの投入は今日（Asia/Tokyo）から作り、会ごとに受付トークンを振り、参加者の ID を今の最大の続きから振り、老人会を選択肢の末尾に足す」「既にあれば何も入れず created: false」「削除はデモの会・出席・参加者だけを消し、実データは残す」
   - 実装: `app/server/src/usecase/ports.ts`（`DemoRepository`・`NewDemo`）、`app/server/src/usecase/memory.fake.ts`、`app/server/src/usecase/adminReports.ts`
   - 完了条件: `npm test -w server` が通る

@@ -2,7 +2,7 @@
 // 一意制約や並び順は Drizzle の実装（src/infra/）と同じ振る舞いにする。
 import { DEMO_NAME_PREFIX, DEMO_PLACE } from "../domain/demo.js";
 import type {
-  AttendanceRecord, AttendanceRepository, ClubActivityRepository, EventRecord, EventRepository, OptionRepository, ParticipantAttributes,
+  AttendanceRecord, AttendanceRepository, ClubActivityRepository, DemoRepository, EventRecord, EventRepository, OptionRepository, ParticipantAttributes,
   ParticipantDetail, ParticipantRecord, ParticipantRepository, Passcodes, QuestionRecord, QuestionRepository, SettingRepository,
 } from "./ports.js";
 
@@ -180,6 +180,33 @@ export function createMemoryStore() {
     },
   };
 
+  const demoRepo: DemoRepository = {
+    async exists() { return events.some((e) => e.place === DEMO_PLACE); },
+    async insert(demo, makeCode) {
+      const evs = await Promise.all(demo.events.map((e) => eventRepo.create(e)));
+      let last = participants.map((p) => p.code).sort().at(-1) ?? null;
+      const ps = demo.people.map((attrs) => {
+        last = makeCode(last);
+        if (participants.some((p) => p.code === last)) throw new Error(`duplicate code ${last}`);
+        const p: StoredParticipant = { id: nextId(), code: last, consent: true, ...attrs, name: attrs.name ?? null, isTest: false, createdAt: new Date() };
+        participants.push(p);
+        return p;
+      });
+      for (const a of demo.attendances) {
+        attendances.push({ ...newAttendance(evs[a.event].id, ps[a.person].id, a.moodBefore), role: a.role, moodAfter: a.moodAfter, checkedOutAt: a.checkedOutAt });
+      }
+    },
+    async remove() {
+      const evIds = new Set(events.filter((e) => e.place === DEMO_PLACE).map((e) => e.id));
+      const pIds = new Set(participants.filter((p) => (p.name ?? "").startsWith(DEMO_NAME_PREFIX)).map((p) => p.id));
+      const keep = <T>(arr: T[], ok: (x: T) => boolean) => arr.splice(0, arr.length, ...arr.filter(ok));
+      keep(events, (e) => !evIds.has(e.id));
+      keep(participants, (p) => !pIds.has(p.id));
+      keep(attendances, (a) => !evIds.has(a.eventId) && !pIds.has(a.participantId));
+      keep(answers, (a) => !pIds.has(a.participantId));
+    },
+  };
+
   return {
     // テストで中身を確かめるための生データ
     data: { settings, options, questions, events, clubActivities, participants, attendances, answers },
@@ -191,6 +218,7 @@ export function createMemoryStore() {
       clubActivities: clubActivityRepo,
       participants: participantRepo,
       attendances: attendanceRepo,
+      demo: demoRepo,
     },
   };
 }

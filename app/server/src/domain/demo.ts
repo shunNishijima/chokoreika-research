@@ -2,6 +2,8 @@
 // 実データと区別できるよう、会の会場は DEMO_PLACE、参加者の名前は「デモ 」で始める。
 export const DEMO_PLACE = "（デモデータ）";
 export const DEMO_NAME_PREFIX = "デモ ";
+// デモデータを入れるとき、選択肢の老人会の末尾に足す（既にあれば足さない）
+export const DEMO_CLUBS = ["みゆき会", "さくら会", "ひまわり会"] as const;
 
 type DemoEvent = { date: string; kind: string; host: string; nextDate: string | null };
 type DemoPerson = { name: string; ageGroup: string; gender: string; town: string; club: string; trigger: string; livingAlone: string; mobility: string };
