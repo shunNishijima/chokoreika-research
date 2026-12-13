@@ -13,6 +13,6 @@
 - [x] **3. actions の更新と `persist-credentials: false`**
   - 実装: `ci.yml`・`deploy.yml` の actions を SSOT の表のとおり上げ、checkout に `persist-credentials: false` を付ける
   - 完了条件: PR の `check` が緑。マージ後の `deploy` が成功する
-- [ ] **4. `AGENTS.md` と `dev-rules/index.html` を更新する**
+- [x] **4. `AGENTS.md` と `dev-rules/index.html` を更新する**
   - 実装: CI の説明に「ワークフローの検査（actionlint）」と「古い実行の自動キャンセル」を足す
   - 完了条件: 2つのファイルの内容が一致している
