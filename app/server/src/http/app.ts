@@ -1,45 +1,40 @@
-// HTTP API。受付（iPad）用と管理者用に分ける。
+// HTTP API。受付（iPad）用は http/kiosk.ts、管理者用はここ。
+// 管理ルートは当面 Drizzle を直接使う（#6 の続きで usecase / infra に分ける）。
 import { Hono, type Context } from "hono";
-import { getSignedCookie, setSignedCookie } from "hono/cookie";
-import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { z } from "zod";
-import { and, asc, desc, eq, gte, inArray, isNull, like, max, ne, notLike, or } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, like, max, ne, notLike, or } from "drizzle-orm";
 import type { Db } from "../db/client.js";
-import { answers, attendances, clubActivities, events, options, participants, questions, settings } from "../db/schema.js";
-import { BUILTIN_QUESTIONS, resolveOptions } from "../domain/questions.js";
+import { answers, attendances, events, options, participants, questions } from "../db/schema.js";
+import { resolveOptions } from "../domain/questions.js";
 import { buildDashboard, nextCode } from "../domain/metrics.js";
 import { buildReport } from "../domain/report.js";
 import { CHOICES } from "../domain/choices.js";
 import { DEMO_NAME_PREFIX, DEMO_PLACE, generateDemo } from "../domain/demo.js";
 import { toAdminParticipant } from "../domain/adminView.js";
+import type { KioskUsecases } from "../usecase/kiosk.js";
+import type { KioskDeviceUsecases } from "../usecase/kioskDevice.js";
+import type { SurveyUsecases } from "../usecase/survey.js";
+import { kioskRoutes } from "./kiosk.js";
+import { dateString, opt } from "./validation.js";
 
-// kioskOpen=true は試用モード: 受付の端末登録（合言葉）なしで使え、運営がその場で会を作れる
-type Deps = { db: Db; sessionSecret: string; kioskOpen?: boolean; authenticateAdmin: (c: Context) => Promise<string | null> };
+export type AdminAuthenticator = (c: Context) => Promise<string | null>;
+// db は管理ルートが当面直接使う。usecase は src/compose.ts で組み立てて渡す
+export type HttpDeps = {
+  db: Db;
+  sessionSecret: string;
+  authenticateAdmin: AdminAuthenticator;
+  kiosk: KioskUsecases;
+  kioskDevice: KioskDeviceUsecases;
+  survey: SurveyUsecases;
+};
 
-const opt = (values: readonly string[]) => z.enum(values as [string, ...string[]]).nullish();
-const mood = z.number().int().min(1).max(5).nullish();
-const registerSchema = z.object({
-  consent: z.boolean(),
-  name: z.string().trim().max(40).nullish(),
-  ageGroup: opt(CHOICES.ageGroup),
-  gender: opt(CHOICES.gender),
-  town: z.string().max(40).nullish(),
-  club: z.string().max(40).nullish(),
-  trigger: opt(CHOICES.trigger),
-  livingAlone: opt(CHOICES.livingAlone),
-  mobility: opt(CHOICES.mobility),
-  birthYear: z.number().int().min(1900).max(2030).nullish(),
-  mood,
-  // 追加した質問への回答（キーは質問ID）
-  extra: z.record(z.string(), z.string().trim().min(1).max(200)).optional(),
-});
-const codeSchema = z.object({ code: z.string().regex(/^\d{1,4}$/), mood });
 const eventSchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  date: dateString,
   kind: opt(CHOICES.kind).transform((v) => v ?? "朝ご飯会"),
   place: z.string().max(80).default(""),
   host: z.string().max(40).default(""),
-  nextDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
+  nextDate: dateString.nullish(),
   isTest: z.boolean().optional(),
 });
 
@@ -51,215 +46,13 @@ function toCSV(rows: Record<string, unknown>[], cols: string[]) {
   return "\uFEFF" + [cols.join(","), ...rows.map((r) => cols.map((c) => csvCell(r[c])).join(","))].join("\n");
 }
 
-// 合言葉は scrypt でハッシュ化して保存する
-function hashPasscode(pass: string) {
-  const salt = randomBytes(16).toString("hex");
-  return `${salt}:${scryptSync(pass, salt, 32).toString("hex")}`;
-}
-function checkPasscode(pass: string, stored: string) {
-  const [salt, hash] = stored.split(":");
-  const a = scryptSync(pass, salt, 32);
-  const b = Buffer.from(hash, "hex");
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
-const DEVICE_COOKIE = "kiosk_device";
-const DEVICE_TTL_SEC = 180 * 24 * 60 * 60;
-const failures = new Map<string, { n: number; until: number }>();
-
-export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAdmin }: Deps) {
+export function createHttpApp({ db, sessionSecret, authenticateAdmin, kiosk, kioskDevice, survey }: HttpDeps) {
   const app = new Hono();
 
   app.get("/api/health", (c) => c.json({ ok: true }));
 
-  async function getSetting(key: string) {
-    const [row] = await db.select().from(settings).where(eq(settings.key, key));
-    return row?.value ?? null;
-  }
-  async function optionLists() {
-    const rows = await db.select().from(options).orderBy(asc(options.sort), asc(options.id));
-    return { town: rows.filter((r) => r.kind === "town").map((r) => r.label), club: rows.filter((r) => r.kind === "club").map((r) => r.label) };
-  }
-
-  // 最初からある質問を（なければ）入れる。編集済みの内容は上書きしない
-  let seeded: Promise<void> | null = null;
-  function ensureQuestions() {
-    seeded ??= (async () => {
-      const rows = BUILTIN_QUESTIONS.map((b, i) => ({ key: b.key, title: b.title, hint: b.hint, type: b.type, optional: b.optional, builtin: true, sort: i * 10, options: [] as string[] }));
-      await db.insert(questions).values(rows).onConflictDoNothing();
-    })();
-    return seeded;
-  }
-  async function listQuestions(onlyEnabled: boolean) {
-    await ensureQuestions();
-    const lists = await optionLists();
-    const rows = await db.select().from(questions).orderBy(asc(questions.sort), asc(questions.id));
-    return rows.filter((q) => !onlyEnabled || q.enabled).map((q) => ({ ...q, options: q.builtin ? resolveOptions(q.key, q.options, lists) : q.options }));
-  }
-
   // ---------- 受付（iPad） ----------
-  // 端末の登録: 運営の合言葉を一度入れると、その iPad に署名付き Cookie（180日）を渡す
-  app.post("/api/kiosk/device", async (c) => {
-    const ip = c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
-    const f = failures.get(ip);
-    if (f && f.until > Date.now()) return c.json({ error: "too many attempts" }, 429);
-    const body = z.object({ passcode: z.string().min(1).max(100) }).safeParse(await c.req.json().catch(() => null));
-    const stored = await getSetting("kioskPasscode");
-    if (!body.success || !stored || !checkPasscode(body.data.passcode, stored)) {
-      const n = (f?.n ?? 0) + 1;
-      failures.set(ip, { n, until: n >= 5 ? Date.now() + 5 * 60_000 : 0 });
-      return c.json({ error: "unauthorized" }, 401);
-    }
-    failures.delete(ip);
-    await setSignedCookie(c, DEVICE_COOKIE, `device|${stored.slice(0, 16)}`, sessionSecret, { httpOnly: true, secure: true, sameSite: "Lax", path: "/", maxAge: DEVICE_TTL_SEC });
-    return c.json({ ok: true });
-  });
-
-  // 合言葉を変えると、古い合言葉で登録した端末は使えなくなる
-  async function isDevice(c: Context) {
-    if (kioskOpen) return true;
-    const v = await getSignedCookie(c, sessionSecret, DEVICE_COOKIE);
-    const stored = await getSetting("kioskPasscode");
-    return !!v && !!stored && v === `device|${stored.slice(0, 16)}`;
-  }
-
-  // イベント単位の受付は「登録済み端末」か「そのイベントの受付トークン」で許可する
-  async function kioskEvent(c: Context) {
-    const id = Number(c.req.param("id"));
-    if (!Number.isInteger(id)) return null;
-    const [ev] = await db.select().from(events).where(eq(events.id, id));
-    if (!ev) return null;
-    if (await isDevice(c)) return ev;
-    return c.req.header("x-kiosk-token") === ev.kioskToken ? ev : null;
-  }
-
-  app.get("/api/kiosk/clubs", async (c) => {
-    if (!(await isDevice(c))) return c.json({ error: "unauthorized" }, 401);
-    return c.json((await optionLists()).club);
-  });
-
-  // Activity names are saved per club and shared across kiosk devices.
-  app.get("/api/kiosk/activities", async (c) => {
-    if (!(await isDevice(c))) return c.json({ error: "unauthorized" }, 401);
-    const club = z.string().trim().min(1).max(40).safeParse(c.req.query("club"));
-    if (!club.success) return c.json({ error: "invalid" }, 400);
-    const [rows, historical] = await Promise.all([
-      db.select({ name: clubActivities.name }).from(clubActivities)
-        .where(eq(clubActivities.club, club.data)).orderBy(asc(clubActivities.id)),
-      db.selectDistinct({ name: events.kind }).from(events).where(eq(events.host, club.data)).orderBy(asc(events.kind)),
-    ]);
-    return c.json([...new Set([...rows, ...historical].map((row) => row.name))]);
-  });
-
-  app.post("/api/kiosk/activities", async (c) => {
-    if (!kioskOpen) return c.json({ error: "unauthorized" }, 401);
-    const body = z.object({ club: z.string().trim().min(1).max(40), name: z.string().trim().min(1).max(40) }).safeParse(await c.req.json().catch(() => null));
-    if (!body.success) return c.json({ error: "invalid" }, 400);
-    await db.insert(clubActivities).values(body.data).onConflictDoNothing();
-    return c.json({ name: body.data.name }, 201);
-  });
-
-  app.get("/api/kiosk/events", async (c) => {
-    if (!(await isDevice(c))) return c.json({ error: "unauthorized" }, 401);
-    const club = c.req.query("club") ?? "";
-    const since = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const rows = await db.select({ id: events.id, date: events.date, kind: events.kind, place: events.place, host: events.host })
-      .from(events).where(and(eq(events.host, club), gte(events.date, since))).orderBy(desc(events.date), desc(events.id));
-    return c.json(rows);
-  });
-
-  // 試用モード: 運営が「老人会」と「会の種類」を入れて今日の会を始める（同じ組み合わせなら同じ会を開く）
-  app.post("/api/kiosk/events", async (c) => {
-    if (!kioskOpen) return c.json({ error: "unauthorized" }, 401);
-    const body = z.object({
-      club: z.string().trim().min(1).max(40),
-      // ネコ受付では会の種類を自由に入力できる
-      kind: z.string().trim().min(1).max(40),
-      nextDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
-    }).safeParse(await c.req.json().catch(() => null));
-    if (!body.success) return c.json({ error: "invalid" }, 400);
-    const { club, kind, nextDate } = body.data;
-    const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
-    await db.insert(options).values({ kind: "club", label: club, sort: 999 }).onConflictDoNothing();
-    const [found] = await db.select().from(events).where(and(eq(events.date, today), eq(events.host, club), eq(events.kind, kind)));
-    if (found) {
-      if (nextDate && found.nextDate !== nextDate) await db.update(events).set({ nextDate }).where(eq(events.id, found.id));
-      return c.json({ id: found.id, date: found.date, kind: found.kind, host: found.host }, 200);
-    }
-    const [ev] = await db.insert(events).values({ date: today, kind, host: club, nextDate: nextDate ?? null, kioskToken: randomBytes(18).toString("base64url") }).returning();
-    return c.json({ id: ev.id, date: ev.date, kind: ev.kind, host: ev.host }, 201);
-  });
-
-  app.get("/api/kiosk/events/:id/session", async (c) => {
-    const ev = await kioskEvent(c);
-    if (!ev) return c.json({ error: "unauthorized" }, 401);
-    return c.json({ event: { id: ev.id, date: ev.date, kind: ev.kind, place: ev.place, host: ev.host, nextDate: ev.nextDate }, options: await optionLists(), choices: CHOICES, questions: (await listQuestions(true)).map((q) => ({ id: q.id, key: q.key, title: q.title, hint: q.hint, type: q.type, options: q.options, optional: q.optional, builtin: q.builtin })) });
-  });
-
-  app.post("/api/kiosk/events/:id/register", async (c) => {
-    const ev = await kioskEvent(c);
-    if (!ev) return c.json({ error: "unauthorized" }, 401);
-    const parsed = registerSchema.safeParse(await c.req.json().catch(() => null));
-    if (!parsed.success) return c.json({ error: "invalid" }, 400);
-    const a = parsed.data;
-    const attrs = a.consent
-      ? { name: a.name || null, ageGroup: a.ageGroup ?? null, gender: a.gender ?? null, town: a.town ?? null, club: a.club ?? null, trigger: a.trigger ?? null, livingAlone: a.livingAlone ?? null, mobility: a.mobility ?? null, birthYear: a.birthYear ?? null }
-      : {};
-    // 追加した質問への回答を検証する（選択式は選択肢の中から、文字は200文字まで）
-    const extra = Object.entries(a.extra ?? {});
-    if (extra.length) {
-      const qs = await db.select().from(questions).where(inArray(questions.id, extra.map(([k]) => Number(k)).filter(Number.isInteger)));
-      for (const [k, v] of extra) {
-        const q = qs.find((x) => x.id === Number(k));
-        if (!q || q.builtin || (q.type === "single" && !q.options.includes(v))) return c.json({ error: "invalid" }, 400);
-      }
-    }
-    // ID の重複は一意制約で防ぎ、衝突したら取り直す
-    for (let i = 0; i < 5; i++) {
-      try {
-        const p = await db.transaction(async (tx) => {
-          const [{ m }] = await tx.select({ m: max(participants.code) }).from(participants);
-          const [p] = await tx.insert(participants).values({ code: nextCode(m ?? null), consent: a.consent, ...attrs }).returning();
-          await tx.insert(attendances).values({ eventId: ev.id, participantId: p.id, moodBefore: a.mood ?? null });
-          // 同意しない人の回答は保存しない
-          if (a.consent && extra.length) await tx.insert(answers).values(extra.map(([k, v]) => ({ participantId: p.id, questionId: Number(k), value: v })));
-          return p;
-        });
-        return c.json({ code: p.code, name: p.name ?? null, nextDate: ev.nextDate }, 201);
-      } catch (e) {
-        if (i === 4) throw e;
-      }
-    }
-  });
-
-  async function findByCode(code: string) {
-    const [p] = await db.select().from(participants).where(eq(participants.code, code.padStart(4, "0")));
-    return p ?? null;
-  }
-
-  app.post("/api/kiosk/events/:id/checkin", async (c) => {
-    const ev = await kioskEvent(c);
-    if (!ev) return c.json({ error: "unauthorized" }, 401);
-    const body = codeSchema.safeParse(await c.req.json().catch(() => null));
-    if (!body.success) return c.json({ error: "invalid" }, 400);
-    const p = await findByCode(body.data.code);
-    if (!p) return c.json({ status: "unknown", code: body.data.code.padStart(4, "0") });
-    const inserted = await db.insert(attendances).values({ eventId: ev.id, participantId: p.id, moodBefore: body.data.mood ?? null }).onConflictDoNothing().returning();
-    return c.json({ status: inserted.length ? "ok" : "already", code: p.code, name: p.name ?? null, nextDate: ev.nextDate });
-  });
-
-  app.post("/api/kiosk/events/:id/checkout", async (c) => {
-    const ev = await kioskEvent(c);
-    if (!ev) return c.json({ error: "unauthorized" }, 401);
-    const body = codeSchema.safeParse(await c.req.json().catch(() => null));
-    if (!body.success) return c.json({ error: "invalid" }, 400);
-    const p = await findByCode(body.data.code);
-    if (!p) return c.json({ status: "unknown", code: body.data.code.padStart(4, "0") });
-    const updated = await db.update(attendances).set({ checkedOutAt: new Date(), moodAfter: body.data.mood ?? null })
-      .where(and(eq(attendances.eventId, ev.id), eq(attendances.participantId, p.id))).returning();
-    if (!updated.length) return c.json({ status: "not-checked-in", code: p.code, name: p.name ?? null });
-    return c.json({ status: "ok", code: p.code, name: p.name ?? null, nextDate: ev.nextDate });
-  });
+  app.route("/api/kiosk", kioskRoutes({ kiosk, kioskDevice, sessionSecret }));
 
   // ---------- 管理者 ----------
   const adminApi = new Hono<{ Variables: { admin: string } }>();
@@ -284,12 +77,11 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
     return { evs: e, ps: p, as: as.filter((a) => eIds.has(a.eventId) && pIds.has(a.participantId)), pIds };
   };
 
-  adminApi.get("/kiosk-passcode", async (c) => c.json({ isSet: !!(await getSetting("kioskPasscode")) }));
+  adminApi.get("/kiosk-passcode", async (c) => c.json({ isSet: await kioskDevice.isPasscodeSet() }));
   adminApi.put("/kiosk-passcode", async (c) => {
     const body = z.object({ passcode: z.string().trim().min(4).max(100) }).safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: "4文字以上で入力してください" }, 400);
-    await db.insert(settings).values({ key: "kioskPasscode", value: hashPasscode(body.data.passcode) })
-      .onConflictDoUpdate({ target: settings.key, set: { value: hashPasscode(body.data.passcode) } });
+    await kioskDevice.setPasscode(body.data.passcode);
     return c.json({ isSet: true });
   });
 
@@ -393,12 +185,12 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
     enabled: z.boolean().default(true),
   }).refine((q) => q.type === "text" || (q.options.length >= 1 && new Set(q.options).size === q.options.length), { message: "選択肢を1つ以上（重複なし）" });
 
-  adminApi.get("/questions", async (c) => c.json(await listQuestions(false)));
+  adminApi.get("/questions", async (c) => c.json(await survey.listQuestions(false)));
 
   adminApi.post("/questions", async (c) => {
     const body = newQuestion.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: "invalid", issues: body.error.issues.map((i) => i.message) }, 400);
-    await ensureQuestions();
+    await survey.ensureBuiltinQuestions();
     const [{ m }] = await db.select({ m: max(questions.sort) }).from(questions);
     const q = body.data;
     const [row] = await db.insert(questions).values({ key: `q_${randomBytes(6).toString("hex")}`, title: q.title, hint: q.hint, type: q.type, options: q.type === "text" ? [] : q.options, optional: q.optional, enabled: q.enabled, builtin: false, sort: (m ?? 0) + 10 }).returning();
@@ -435,7 +227,7 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
     const opts = type === "text" ? [] : body.data.options ?? q.options;
     if (!q.builtin && type === "single" && (opts.length < 1 || new Set(opts).size !== opts.length)) return c.json({ error: "選択肢を1つ以上（重複なし）" }, 400);
     const [row] = await db.update(questions).set({ ...body.data, ...(q.builtin ? {} : { type, options: opts }) }).where(eq(questions.id, q.id)).returning();
-    const lists = await optionLists();
+    const lists = await survey.optionLists();
     return c.json({ ...row, options: row.builtin ? resolveOptions(row.key, row.options, lists) : row.options });
   });
 
@@ -460,7 +252,7 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
     return c.json(rows.map(toAdminParticipant));
   });
 
-  adminApi.get("/options", async (c) => c.json(await optionLists()));
+  adminApi.get("/options", async (c) => c.json(await survey.optionLists()));
   adminApi.put("/options", async (c) => {
     const body = z.object({ town: z.array(z.string().trim().min(1).max(40)).max(300), club: z.array(z.string().trim().min(1).max(40)).max(100) }).safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: "invalid" }, 400);
@@ -472,7 +264,7 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
       ];
       if (rows.length) await tx.insert(options).values(rows);
     });
-    return c.json(await optionLists());
+    return c.json(await survey.optionLists());
   });
 
   adminApi.get("/dashboard", async (c) => {
@@ -482,7 +274,7 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
       db.select().from(participants),
       db.select({ eventId: attendances.eventId, participantId: attendances.participantId, role: attendances.role, moodBefore: attendances.moodBefore, moodAfter: attendances.moodAfter }).from(attendances),
     ]);
-    await ensureQuestions();
+    await survey.ensureBuiltinQuestions();
     const customQuestions = (await db.select().from(questions).where(eq(questions.builtin, false)).orderBy(asc(questions.sort), asc(questions.id))).map((q) => ({ id: q.id, title: q.title, type: q.type, options: q.options }));
     const allAns = await db.select({ participantId: answers.participantId, questionId: answers.questionId, value: answers.value }).from(answers);
     const { evs, ps, as, pIds } = noDemo(c) ? dropDemo(allEvs, allPs, allAs) : { evs: allEvs, ps: allPs, as: allAs, pIds: null };

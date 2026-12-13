@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { eq } from "drizzle-orm";
 import { createDb, type Db } from "../db/client.js";
 import { participants } from "../db/schema.js";
-import { createApp } from "./app.js";
+import { createApp } from "../compose.js";
 
 let db: Db;
 let close: () => Promise<void>;

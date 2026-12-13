@@ -22,7 +22,7 @@
   - 先に書くテスト: `app/server/src/usecase/kiosk.test.ts` の「同意ありは属性と追加質問の回答を保存する」「同意なしは属性も回答も保存しない」「追加質問の回答が不正なら invalid」「ID が衝突したら取り直し、5回続けて失敗したら投げる」「受付は unknown / ok / already」「退出は unknown / not-checked-in / ok（時刻と気持ち）」
   - 実装: `src/usecase/kiosk.ts`
   - 完了条件: `npm test -w server` が通る
-- [ ] **5. infra・http・組み立てを切り替える**
+- [x] **5. infra・http・組み立てを切り替える**
   - 先に書くテスト: `app/server/src/usecase/architecture.test.ts` の「usecase は hono・drizzle・db・infra・http を import しない」「受付ルート（http/kiosk.ts）は drizzle とスキーマを import しない」
   - 実装: `src/infra/`（Drizzle の repository、`crypto.ts`、`index.ts` の `createRepositories`）、`src/http/kiosk.ts`、`src/http/app.ts`（`createHttpApp`。管理ルートは共通処理の呼び出し先だけ変える）、`src/compose.ts`（`createApp`）、`src/index.ts`。既存テスト7ファイルの `createApp` の import 元を `../compose.js` にする
   - 完了条件: `npm run typecheck`・`npm test` が通る（既存の http 結合テストを含む）
