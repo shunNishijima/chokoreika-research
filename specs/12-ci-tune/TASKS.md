@@ -7,7 +7,7 @@
   - 先に確かめること（Red）: わざと書き間違えたワークフロー（存在しない `needs` を参照など）を一時的にコミットし、PR の `check` が actionlint で失敗すること
   - 実装: `ci.yml` の checkout 直後に `docker://rhysd/actionlint:1.7.12` のステップを足す。既存ワークフローの指摘があれば直す
   - 完了条件: 書き間違いを戻すと `check` が緑になる
-- [ ] **2. 古い実行のキャンセル**
+- [x] **2. 古い実行のキャンセル**
   - 実装: `ci.yml` に `concurrency`（PR 番号ごと、`cancel-in-progress`。`workflow_call` では実行ごとに別グループ）を足す
   - 完了条件: PR に続けて push したとき、前の実行が cancelled になる
 - [ ] **3. actions の更新と `persist-credentials: false`**

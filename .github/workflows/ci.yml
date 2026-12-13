@@ -8,6 +8,12 @@ on:
   pull_request:
   workflow_call:
 
+# 同じ PR に続けて push したら、古いコミットの実行はキャンセルする。
+# deploy.yml から呼ばれたとき（workflow_call）は実行ごとに別グループにして、キャンセルしない
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
