@@ -22,7 +22,7 @@
   - 先に書くテスト: `app/server/src/usecase/architecture.test.ts` の「管理の登録系ルート（http/adminRecords.ts）は drizzle とスキーマ・infra・node:crypto を import しない」
   - 実装: `src/infra/*Repository.ts`（足したメソッド）、`src/infra/crypto.ts`（`randomQuestionKey`）、`src/http/adminRecords.ts`、`src/http/app.ts`（登録系ルートを外し、認証ミドルウェアの後に付ける）、`src/compose.ts`
   - 完了条件: `npm run typecheck`・`npm test` が通る（既存の http 結合テストを含む）
-- [ ] **5. 全体の確認**
+- [x] **5. 全体の確認**
   - 先に書くテスト: なし
   - 実装: `app/` で `npm run typecheck`・`npm test`・`npm run build`。main を取り込む
   - 完了条件: すべて通り、PR の `check` が通る

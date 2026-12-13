@@ -20,12 +20,12 @@
 
 ## 受け入れ条件
 
-- [ ] 登録系の管理ルートは `src/http/adminRecords.ts` にあり、`drizzle-orm`・`../db/*`・`../infra/*` を import しない（`src/usecase/architecture.test.ts` で確認）
-- [ ] 登録系の usecase は repository の fake（メモリ実装）を渡す単体テストを持つ（`src/usecase/*.test.ts`）
-- [ ] 管理の参加者の usecase は名前を返さない（`domain/adminView.ts` の `toAdminParticipant` を通す。usecase の単体テストで確認）
-- [ ] 会の受付トークンと質問の key の生成は deps で受け取り、実装は `src/infra/crypto.ts` に置く（`src/http/` の登録系から `node:crypto` を使わない）
-- [ ] 既存の http 結合テスト（`http/adminNoNames.test.ts` を含む）がすべて通る。テストを消したり弱めたりしない
-- [ ] `npm run typecheck`・`npm test`・`npm run build` が通る
+- [x] 登録系の管理ルートは `src/http/adminRecords.ts` にあり、`drizzle-orm`・`../db/*`・`../infra/*` を import しない（`src/usecase/architecture.test.ts` で確認）
+- [x] 登録系の usecase は repository の fake（メモリ実装）を渡す単体テストを持つ（`src/usecase/*.test.ts`）
+- [x] 管理の参加者の usecase は名前を返さない（`domain/adminView.ts` の `toAdminParticipant` を通す。usecase の単体テストで確認）
+- [x] 会の受付トークンと質問の key の生成は deps で受け取り、実装は `src/infra/crypto.ts` に置く（`src/http/` の登録系から `node:crypto` を使わない）
+- [x] 既存の http 結合テスト（`http/adminNoNames.test.ts` を含む）がすべて通る。テストを消したり弱めたりしない
+- [x] `npm run typecheck`・`npm test`・`npm run build` が通る
 
 ## 仕様
 
