@@ -61,3 +61,5 @@ jobs:
           fi
       - name: 旧試作のテスト
         run: node --test reception/core.test.js
+      - name: デプロイスクリプトのテスト
+        run: bash .github/scripts/deploy-cloud-run.test.sh

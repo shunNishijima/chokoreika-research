@@ -49,6 +49,7 @@ jobs:
     needs: [changes, ci]
     if: needs.changes.outputs.app == 'true' && vars.GCP_WIF_PROVIDER != ''
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -58,16 +59,18 @@ jobs:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_DEPLOY_SA }}
       - uses: google-github-actions/setup-gcloud@v3
-      - name: 新しいアプリをデプロイ（環境変数・秘密情報・DB接続は既存の設定を引き継ぐ）
-        run: |
-          gcloud run deploy choko-checkin --source app \
-            --project "${{ vars.GCP_PROJECT_ID }}" --region "${{ vars.GCP_REGION }}" --quiet
-          curl -fsS "$(gcloud run services describe choko-checkin --project "${{ vars.GCP_PROJECT_ID }}" --region "${{ vars.GCP_REGION }}" --format 'value(status.url)')/api/health"
+      # health を確かめてからトラフィックを切り替える。通らなければ直前のリビジョンのまま（.github/scripts/deploy-cloud-run.sh）
+      - name: 新しいアプリをデプロイ
+        env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          GCP_REGION: ${{ vars.GCP_REGION }}
+        run: .github/scripts/deploy-cloud-run.sh choko-checkin app /api/health
 
   deploy-reception:
     needs: [changes, ci]
     if: needs.changes.outputs.reception == 'true' && vars.GCP_WIF_PROVIDER != ''
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -78,9 +81,10 @@ jobs:
           service_account: ${{ vars.GCP_DEPLOY_SA }}
       - uses: google-github-actions/setup-gcloud@v3
       - name: 旧試作をデプロイ
-        run: |
-          gcloud run deploy choko-reception --source reception \
-            --project "${{ vars.GCP_PROJECT_ID }}" --region "${{ vars.GCP_REGION }}" --quiet
+        env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          GCP_REGION: ${{ vars.GCP_REGION }}
+        run: .github/scripts/deploy-cloud-run.sh choko-reception reception /
 
   # どれかのジョブ（CI を含む）が失敗したら、Issue で知らせる。処理は .github/scripts/report-deploy-failure.sh
   # 成功・スキップ（変更なし）・キャンセルでは動かない

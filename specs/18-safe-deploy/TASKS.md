@@ -8,7 +8,7 @@
 - [x] **2. デプロイスクリプトを書く（Green）**
   - 実装: `.github/scripts/deploy-cloud-run.sh`（SSOT の 1〜5）
   - 完了条件: `bash .github/scripts/deploy-cloud-run.test.sh` が通る
-- [ ] **3. CI でテストを走らせ、`deploy.yml` からスクリプトを呼ぶ**
+- [x] **3. CI でテストを走らせ、`deploy.yml` からスクリプトを呼ぶ**
   - 実装: `ci.yml` の `check` にテストのステップを足す。`deploy.yml` の2ジョブをスクリプト呼び出しに置き換え、`timeout-minutes: 20` を付ける
   - 完了条件: PR の `check` が緑（actionlint とテスト）。マージ後の `deploy` が成功し、両サービスの本番 URL の health が通る
 - [ ] **4. `AGENTS.md` と `dev-rules/index.html` を更新する**
