@@ -1,7 +1,7 @@
 // 出席（attendances 表）の Drizzle 実装
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { Db } from "../db/client.js";
-import { attendances } from "../db/schema.js";
+import { attendances, participants } from "../db/schema.js";
 import type { AttendanceRepository } from "../usecase/ports.js";
 
 export function drizzleAttendanceRepository(db: Db): AttendanceRepository {
@@ -14,6 +14,26 @@ export function drizzleAttendanceRepository(db: Db): AttendanceRepository {
       const updated = await db.update(attendances).set({ checkedOutAt: at, moodAfter })
         .where(and(eq(attendances.eventId, eventId), eq(attendances.participantId, participantId))).returning({ id: attendances.id });
       return updated.length > 0;
+    },
+    async countByEvent() {
+      const rows = await db.select({ eventId: attendances.eventId }).from(attendances);
+      const counts = new Map<number, number>();
+      for (const a of rows) counts.set(a.eventId, (counts.get(a.eventId) ?? 0) + 1);
+      return counts;
+    },
+    async listByEvent(eventId) {
+      // 参加者は ID と属性だけ（名前は選ばない）
+      return db
+        .select({ id: attendances.id, role: attendances.role, checkedInAt: attendances.checkedInAt, checkedOutAt: attendances.checkedOutAt, moodBefore: attendances.moodBefore, moodAfter: attendances.moodAfter, code: participants.code, ageGroup: participants.ageGroup, gender: participants.gender, town: participants.town, club: participants.club })
+        .from(attendances).innerJoin(participants, eq(attendances.participantId, participants.id))
+        .where(eq(attendances.eventId, eventId)).orderBy(asc(attendances.checkedInAt));
+    },
+    async setRole(id, role) {
+      const [row] = await db.update(attendances).set({ role }).where(eq(attendances.id, id)).returning();
+      return row ?? null;
+    },
+    async delete(id) {
+      await db.delete(attendances).where(eq(attendances.id, id));
     },
   };
 }

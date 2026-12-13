@@ -1,12 +1,21 @@
 // usecase の単体テスト用の repository（メモリ上の実装）。ビルドには含めない（tsconfig.json の exclude）。
 // 一意制約や並び順は Drizzle の実装（src/infra/）と同じ振る舞いにする。
+import { DEMO_NAME_PREFIX, DEMO_PLACE } from "../domain/demo.js";
 import type {
-  AttendanceRepository, ClubActivityRepository, EventRecord, EventRepository, OptionRepository, ParticipantAttributes,
-  ParticipantRecord, ParticipantRepository, Passcodes, QuestionRecord, QuestionRepository, SettingRepository,
+  AttendanceRecord, AttendanceRepository, ClubActivityRepository, EventRecord, EventRepository, OptionRepository, ParticipantAttributes,
+  ParticipantDetail, ParticipantRecord, ParticipantRepository, Passcodes, QuestionRecord, QuestionRepository, SettingRepository,
 } from "./ports.js";
 
-type StoredParticipant = ParticipantRecord & Partial<ParticipantAttributes> & { consent: boolean };
-type StoredAttendance = { eventId: number; participantId: number; moodBefore: number | null; moodAfter: number | null; checkedOutAt: Date | null };
+// 同意しない人は属性を持たない（undefined）。Drizzle では null になる
+type StoredParticipant = ParticipantRecord & Partial<ParticipantAttributes> & { consent: boolean; isTest: boolean; createdAt: Date };
+type StoredAttendance = AttendanceRecord;
+
+const ATTRIBUTE_KEYS = ["ageGroup", "gender", "town", "club", "trigger", "livingAlone", "mobility", "birthYear"] as const;
+// 表の1行と同じ形（属性がなければ null）
+function participantRow(p: StoredParticipant): ParticipantDetail {
+  const attrs = Object.fromEntries(ATTRIBUTE_KEYS.map((k) => [k, p[k] ?? null])) as Omit<ParticipantAttributes, "name">;
+  return { id: p.id, code: p.code, consent: p.consent, name: p.name ?? null, ...attrs, isTest: p.isTest, createdAt: p.createdAt };
+}
 
 export function createMemoryStore() {
   const settings = new Map<string, string>();
@@ -19,6 +28,9 @@ export function createMemoryStore() {
   const answers: { participantId: number; questionId: number; value: string }[] = [];
   let seq = 0;
   const nextId = () => ++seq;
+  // 出席の既定値（役割は「参加」、受付時刻は今）
+  const newAttendance = (eventId: number, participantId: number, moodBefore: number | null): StoredAttendance =>
+    ({ id: nextId(), eventId, participantId, role: "参加", checkedInAt: new Date(), checkedOutAt: null, moodBefore, moodAfter: null });
   const bySortId = <T extends { sort: number; id: number }>(a: T, b: T) => a.sort - b.sort || a.id - b.id;
 
   const settingRepo: SettingRepository = {
@@ -34,6 +46,10 @@ export function createMemoryStore() {
     async addClub(label) {
       if (!options.some((o) => o.kind === "club" && o.label === label)) options.push({ id: nextId(), kind: "club", label, sort: 999 });
     },
+    async replaceAll(lists) {
+      options.splice(0);
+      for (const kind of ["town", "club"] as const) lists[kind].forEach((label, i) => options.push({ id: nextId(), kind, label, sort: i }));
+    },
   };
 
   const questionRepo: QuestionRepository = {
@@ -44,6 +60,27 @@ export function createMemoryStore() {
     },
     async list() { return [...questions].sort(bySortId).map((q) => ({ ...q })); },
     async findByIds(ids) { return questions.filter((q) => ids.includes(q.id)).map((q) => ({ ...q })); },
+    async findById(id) { const q = questions.find((x) => x.id === id); return q ? { ...q } : null; },
+    async maxSort() { return questions.length ? Math.max(...questions.map((q) => q.sort)) : null; },
+    async create(input) {
+      if (questions.some((q) => q.key === input.key)) throw new Error(`duplicate key ${input.key}`);
+      const q: QuestionRecord = { ...input, options: [...input.options], id: nextId(), createdAt: new Date() };
+      questions.push(q);
+      return { ...q };
+    },
+    async update(id, patch) {
+      const q = questions.find((x) => x.id === id)!;
+      Object.assign(q, patch);
+      return { ...q };
+    },
+    async delete(id) {
+      const i = questions.findIndex((x) => x.id === id);
+      if (i >= 0) questions.splice(i, 1);
+      for (let j = answers.length - 1; j >= 0; j--) if (answers[j].questionId === id) answers.splice(j, 1);
+    },
+    async reorder(ids) {
+      ids.forEach((id, i) => { const q = questions.find((x) => x.id === id); if (q) q.sort = i * 10; });
+    },
   };
 
   const eventRepo: EventRepository = {
@@ -57,9 +94,19 @@ export function createMemoryStore() {
     async findByDateHostKind(date, host, kind) { return events.find((e) => e.date === date && e.host === host && e.kind === kind) ?? null; },
     async setNextDate(id, nextDate) { const e = events.find((x) => x.id === id); if (e) e.nextDate = nextDate; },
     async create(input) {
-      const ev: EventRecord = { ...input, id: nextId(), place: "", isTest: false, createdAt: new Date() };
+      const ev: EventRecord = { place: "", isTest: false, ...input, id: nextId(), createdAt: new Date() };
       events.push(ev);
       return ev;
+    },
+    async list({ excludeDemo }) {
+      return events.filter((e) => !excludeDemo || (e.place !== DEMO_PLACE && !e.isTest))
+        .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id).map((e) => ({ ...e }));
+    },
+    async update(id, patch) {
+      const e = events.find((x) => x.id === id);
+      if (!e) return null;
+      Object.assign(e, patch);
+      return { ...e };
     },
   };
 
@@ -77,18 +124,28 @@ export function createMemoryStore() {
       const max = participants.map((p) => p.code).sort().at(-1) ?? null;
       const code = makeCode(max);
       if (participants.some((p) => p.code === code)) throw new Error(`duplicate code ${code}`);
-      const p: StoredParticipant = { id: nextId(), code, consent: input.consent, ...input.attributes, name: input.attributes.name ?? null };
+      const p: StoredParticipant = { id: nextId(), code, consent: input.consent, ...input.attributes, name: input.attributes.name ?? null, isTest: false, createdAt: new Date() };
       participants.push(p);
-      attendances.push({ eventId: input.eventId, participantId: p.id, moodBefore: input.moodBefore, moodAfter: null, checkedOutAt: null });
+      attendances.push(newAttendance(input.eventId, p.id, input.moodBefore));
       answers.push(...input.answers.map((a) => ({ participantId: p.id, ...a })));
       return { id: p.id, code: p.code, name: p.name };
+    },
+    async list({ excludeDemo }) {
+      return participants.filter((p) => !excludeDemo || (!(p.name ?? "").startsWith(DEMO_NAME_PREFIX) && !p.isTest))
+        .sort((a, b) => a.code.localeCompare(b.code)).map(participantRow);
+    },
+    async setIsTest(code, isTest) {
+      const p = participants.find((x) => x.code === code);
+      if (!p) return null;
+      p.isTest = isTest;
+      return participantRow(p);
     },
   };
 
   const attendanceRepo: AttendanceRepository = {
     async checkIn(eventId, participantId, moodBefore) {
       if (attendances.some((a) => a.eventId === eventId && a.participantId === participantId)) return false;
-      attendances.push({ eventId, participantId, moodBefore, moodAfter: null, checkedOutAt: null });
+      attendances.push(newAttendance(eventId, participantId, moodBefore));
       return true;
     },
     async checkOut(eventId, participantId, out) {
@@ -97,6 +154,29 @@ export function createMemoryStore() {
       a.checkedOutAt = out.at;
       a.moodAfter = out.moodAfter;
       return true;
+    },
+    async countByEvent() {
+      const counts = new Map<number, number>();
+      for (const a of attendances) counts.set(a.eventId, (counts.get(a.eventId) ?? 0) + 1);
+      return counts;
+    },
+    async listByEvent(eventId) {
+      return attendances.filter((a) => a.eventId === eventId)
+        .sort((a, b) => a.checkedInAt.getTime() - b.checkedInAt.getTime())
+        .map((a) => {
+          const p = participants.find((x) => x.id === a.participantId)!;
+          return { id: a.id, role: a.role, checkedInAt: a.checkedInAt, checkedOutAt: a.checkedOutAt, moodBefore: a.moodBefore, moodAfter: a.moodAfter, code: p.code, ageGroup: p.ageGroup ?? null, gender: p.gender ?? null, town: p.town ?? null, club: p.club ?? null };
+        });
+    },
+    async setRole(id, role) {
+      const a = attendances.find((x) => x.id === id);
+      if (!a) return null;
+      a.role = role;
+      return { ...a };
+    },
+    async delete(id) {
+      const i = attendances.findIndex((x) => x.id === id);
+      if (i >= 0) attendances.splice(i, 1);
     },
   };
 

@@ -144,7 +144,9 @@ test("given 同意あり / when 登録 / then 4桁の ID が振られ、属性�
   assert.equal(p.gender, "女性");
   assert.equal(p.birthYear, 1945);
   assert.equal(p.ageGroup, null);
-  assert.deepEqual(store.data.attendances, [{ eventId: ev.id, participantId: p.id, moodBefore: 4, moodAfter: null, checkedOutAt: null }]);
+  // fake の出席には管理用の id・役割・受付時刻もあるので、受付で保存する項目だけを比べる
+  assert.deepEqual(store.data.attendances.map(({ eventId, participantId, moodBefore, moodAfter, checkedOutAt }) => ({ eventId, participantId, moodBefore, moodAfter, checkedOutAt })), [{ eventId: ev.id, participantId: p.id, moodBefore: 4, moodAfter: null, checkedOutAt: null }]);
+  assert.equal(store.data.attendances[0].role, "参加");
   assert.deepEqual(store.data.answers.map((a) => [a.questionId, a.value]), [[501, "毎日"], [502, "よろしく"]]);
   const second = await kiosk.register(ev, { consent: true });
   assert.ok(second.ok);
