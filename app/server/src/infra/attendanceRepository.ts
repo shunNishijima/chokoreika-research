@@ -41,5 +41,10 @@ export function drizzleAttendanceRepository(db: Db): AttendanceRepository {
         .from(attendances).innerJoin(events, eq(attendances.eventId, events.id)).innerJoin(participants, eq(attendances.participantId, participants.id))
         .where(excludeDemo ? and(realEvent, realPerson) : undefined).orderBy(asc(attendances.id));
     },
+    async exportRows({ excludeDemo }) {
+      return db.select({ date: events.date, kind: events.kind, code: participants.code, role: attendances.role, checkedInAt: attendances.checkedInAt, checkedOutAt: attendances.checkedOutAt, moodBefore: attendances.moodBefore, moodAfter: attendances.moodAfter })
+        .from(attendances).innerJoin(events, eq(attendances.eventId, events.id)).innerJoin(participants, eq(attendances.participantId, participants.id))
+        .where(excludeDemo ? and(realEvent, realPerson) : undefined).orderBy(asc(events.date), asc(participants.code));
+    },
   };
 }

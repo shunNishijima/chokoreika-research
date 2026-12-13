@@ -69,7 +69,9 @@ export function createAdminReportsUsecases(deps: AdminReportsDeps) {
   // 会・参加者・出席を、excludeDemo ならデモ・テストの記録を除いて読む
   async function dataset(filter: DemoFilter) {
     const [evs, ps, as] = await Promise.all([events.list(filter), participants.list(filter), attendances.list(filter)]);
-    return { events: evs, participants: ps, attendances: as };
+    // 同じ日の会などの並びが変わらないよう、作った順（ID の昇順）にそろえて集計の関数に渡す
+    const byId = <T extends { id: number }>(a: T, b: T) => a.id - b.id;
+    return { events: evs.sort(byId), participants: ps.sort(byId), attendances: as };
   }
   const rangeOf = ({ from, to, kind, host, hideSmall }: ReportQuery): Range => ({ from, to, kind, host, suppressBelow: hideSmall ? SMALL_GROUP : undefined });
 

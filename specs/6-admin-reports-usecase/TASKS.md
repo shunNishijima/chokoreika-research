@@ -22,7 +22,7 @@
   - 先に書くテスト: `app/server/src/usecase/adminReports.test.ts` の「4種の CSV の列と並び（名前の列はない）」「デモを除く指定なら実データだけ」「ない名前は null」
   - 実装: `app/server/src/usecase/ports.ts`（`AttendanceRepository.exportRows`・`AnswerRepository.exportRows`、CSV の行の型）、`app/server/src/usecase/memory.fake.ts`、`app/server/src/usecase/adminReports.ts`
   - 完了条件: `npm test -w server` が通る
-- [ ] **5. infra・http・組み立てを切り替え、http から Drizzle をなくす**
+- [x] **5. infra・http・組み立てを切り替え、http から Drizzle をなくす**
   - 先に書くテスト: `app/server/src/usecase/architecture.test.ts` の「http のファイル（テストを除く）は drizzle とスキーマ・DB・infra・node:crypto を import しない」（`http/kiosk.ts`・`http/adminRecords.ts` だけの検査を、`http/*.ts` 全体の検査に広げる）
   - 実装: `app/server/src/infra/attendanceRepository.ts`・`answerRepository.ts`・`demoRepository.ts`・`index.ts`、`app/server/src/http/adminReports.ts`、`app/server/src/http/app.ts`（集計系ルートと `db` を外す）、`app/server/src/compose.ts`
   - 完了条件: `npm run typecheck`・`npm test` が通る（既存の http 結合テストを含む）。`grep -rn "drizzle-orm\|db/schema\|db/client" app/server/src/http/` がテスト以外で何も出ない
