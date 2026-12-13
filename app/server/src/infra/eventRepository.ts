@@ -2,6 +2,7 @@
 import { and, asc, desc, eq, gte } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { events } from "../db/schema.js";
+import { realEvent } from "./demoFilter.js";
 import type { EventRepository } from "../usecase/ports.js";
 
 export function drizzleEventRepository(db: Db): EventRepository {
@@ -28,6 +29,13 @@ export function drizzleEventRepository(db: Db): EventRepository {
     async create(input) {
       const [ev] = await db.insert(events).values(input).returning();
       return ev;
+    },
+    async list({ excludeDemo }) {
+      return db.select().from(events).where(excludeDemo ? realEvent : undefined).orderBy(desc(events.date), desc(events.id));
+    },
+    async update(id, patch) {
+      const [ev] = await db.update(events).set(patch).where(eq(events.id, id)).returning();
+      return ev ?? null;
     },
   };
 }

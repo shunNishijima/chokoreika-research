@@ -6,7 +6,7 @@
 - 終わったらチェックを付けてコミットする。
 - 振る舞いを変えないリファクタリングなので、http の結合テスト（`app/server/src/http/*.test.ts`）は最初から最後まで通ったままにする。
 
-- [ ] **1. adminEvents usecase: 会の一覧・作成・更新・詳細**
+- [x] **1. adminEvents usecase: 会の一覧・作成・更新・詳細**
   - 先に書くテスト: `app/server/src/usecase/adminEvents.test.ts` の「会の一覧は新しい順で出席数を付け、デモを除く指定ならデモ会場・テストの会を除く」「会の作成は新しい受付トークンを振る」「会の更新は渡した項目だけ変え、ない会は null」「会の詳細は受付時刻の順の出席を名前なしで返し、ない会は null」
   - 実装: `src/usecase/ports.ts`（型とメソッド）、`src/usecase/memory.fake.ts`、`src/usecase/adminEvents.ts`
   - 完了条件: `npm test -w server` が通る
