@@ -18,6 +18,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      # ワークフローの書き間違いを検査する（deploy.yml は main への push でしか動かないので、ここで先に見つける）
+      - name: ワークフローを検査する（actionlint）
+        uses: docker://rhysd/actionlint:1.7.12
+        with:
+          args: -color
       - uses: actions/setup-node@v4
         with:
           node-version: 24
