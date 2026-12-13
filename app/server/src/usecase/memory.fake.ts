@@ -46,6 +46,10 @@ export function createMemoryStore() {
     async addClub(label) {
       if (!options.some((o) => o.kind === "club" && o.label === label)) options.push({ id: nextId(), kind: "club", label, sort: 999 });
     },
+    async replaceAll(lists) {
+      options.splice(0);
+      for (const kind of ["town", "club"] as const) lists[kind].forEach((label, i) => options.push({ id: nextId(), kind, label, sort: i }));
+    },
   };
 
   const questionRepo: QuestionRepository = {
@@ -56,6 +60,27 @@ export function createMemoryStore() {
     },
     async list() { return [...questions].sort(bySortId).map((q) => ({ ...q })); },
     async findByIds(ids) { return questions.filter((q) => ids.includes(q.id)).map((q) => ({ ...q })); },
+    async findById(id) { const q = questions.find((x) => x.id === id); return q ? { ...q } : null; },
+    async maxSort() { return questions.length ? Math.max(...questions.map((q) => q.sort)) : null; },
+    async create(input) {
+      if (questions.some((q) => q.key === input.key)) throw new Error(`duplicate key ${input.key}`);
+      const q: QuestionRecord = { ...input, options: [...input.options], id: nextId(), createdAt: new Date() };
+      questions.push(q);
+      return { ...q };
+    },
+    async update(id, patch) {
+      const q = questions.find((x) => x.id === id)!;
+      Object.assign(q, patch);
+      return { ...q };
+    },
+    async delete(id) {
+      const i = questions.findIndex((x) => x.id === id);
+      if (i >= 0) questions.splice(i, 1);
+      for (let j = answers.length - 1; j >= 0; j--) if (answers[j].questionId === id) answers.splice(j, 1);
+    },
+    async reorder(ids) {
+      ids.forEach((id, i) => { const q = questions.find((x) => x.id === id); if (q) q.sort = i * 10; });
+    },
   };
 
   const eventRepo: EventRepository = {

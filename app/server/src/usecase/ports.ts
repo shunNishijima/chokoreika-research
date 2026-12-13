@@ -36,6 +36,8 @@ export type QuestionRecord = {
   createdAt: Date;
 };
 export type NewBuiltinQuestion = Pick<QuestionRecord, "key" | "title" | "hint" | "type" | "optional" | "builtin" | "sort" | "options">;
+export type NewQuestion = NewBuiltinQuestion & Pick<QuestionRecord, "enabled">;
+export type QuestionPatch = Partial<Pick<QuestionRecord, "title" | "hint" | "optional" | "enabled" | "type" | "options">>;
 
 // 受付で聞く属性（最初からある質問の答え）。同意しない人は保存しない
 export type ParticipantAttributes = {
@@ -85,6 +87,8 @@ export interface OptionRepository {
   lists(): Promise<OptionLists>;
   // 老人会を一覧の末尾に足す（あれば何もしない）
   addClub(label: string): Promise<void>;
+  // 一覧を丸ごと置き換える（1つのトランザクションで。渡した順に並べる。重複は渡さない）
+  replaceAll(lists: OptionLists): Promise<void>;
 }
 
 export interface QuestionRepository {
@@ -93,6 +97,15 @@ export interface QuestionRepository {
   // 並び順（sort, id）で返す
   list(): Promise<QuestionRecord[]>;
   findByIds(ids: number[]): Promise<QuestionRecord[]>;
+  findById(id: number): Promise<QuestionRecord | null>;
+  // 並び順の最大（質問がなければ null）
+  maxSort(): Promise<number | null>;
+  create(input: NewQuestion): Promise<QuestionRecord>;
+  update(id: number, patch: QuestionPatch): Promise<QuestionRecord>;
+  // 回答も一緒に消える
+  delete(id: number): Promise<void>;
+  // 渡した順に並び順を 0, 10, 20 ... にする（1つのトランザクションで）
+  reorder(ids: number[]): Promise<void>;
 }
 
 export interface EventRepository {

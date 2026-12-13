@@ -17,3 +17,6 @@ export const scryptPasscodes: Passcodes = {
 };
 
 export const randomToken = () => randomBytes(18).toString("base64url");
+
+// 追加した質問の key（`q_` + 12桁の16進）
+export const randomQuestionKey = () => `q_${randomBytes(6).toString("hex")}`;

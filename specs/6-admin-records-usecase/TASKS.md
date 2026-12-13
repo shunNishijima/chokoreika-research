@@ -14,7 +14,7 @@
   - 先に書くテスト: `app/server/src/usecase/adminEvents.test.ts` の「出席の役割を変え、ない出席は null」「出席を消す」「参加者の一覧は ID 順で名前を含まず、デモを除く指定なら名前の目印・テストの印の人を除く」「テストの印を変えた参加者を名前なしで返し、ない ID は null」
   - 実装: `src/usecase/ports.ts`、`src/usecase/memory.fake.ts`、`src/usecase/adminEvents.ts`
   - 完了条件: `npm test -w server` が通る
-- [ ] **3. adminSurvey usecase: 選択肢の置き換え、質問の追加・並べ替え・更新・削除**
+- [x] **3. adminSurvey usecase: 選択肢の置き換え、質問の追加・並べ替え・更新・削除**
   - 先に書くテスト: `app/server/src/usecase/adminSurvey.test.ts` の「選択肢は重複を除いて置き換える」「質問の追加は最初からある質問を入れたうえで key を振り、並び順を最大 + 10 にする。文字の質問は選択肢を空にする」「並べ替えは 0, 10, 20 ...」「更新: ない質問は not-found、最初からある質問の種類・選択肢は builtin-locked、選択肢なし・重複は invalid-options、最初からある質問は選択肢を設定の一覧から作って返す」「削除: ない質問は not-found、最初からある質問は builtin」
   - 実装: `src/usecase/ports.ts`、`src/usecase/memory.fake.ts`、`src/usecase/adminSurvey.ts`
   - 完了条件: `npm test -w server` が通る
