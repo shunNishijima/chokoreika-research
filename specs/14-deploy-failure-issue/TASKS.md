@@ -10,6 +10,6 @@
 - [x] **2. `deploy.yml` に通知ジョブを足す**
   - 実装: `notify-failure` ジョブ（`needs` 全ジョブ、`if: failure()`、`issues: write`、スクリプト呼び出し）
   - 完了条件: PR の `check`（actionlint）が緑
-- [ ] **3. `AGENTS.md` と `dev-rules/index.html` を更新する**
+- [x] **3. `AGENTS.md` と `dev-rules/index.html` を更新する**
   - 実装: 「8. マージ後」に、失敗すると `deploy-failure` の Issue が自動で開くこと、受け取ったら原因と対応を書いて直ったら閉じることを書く
   - 完了条件: 2つのファイルの内容が一致している
