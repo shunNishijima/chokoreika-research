@@ -2,6 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DEMO_CLUBS, DEMO_NAME_PREFIX, DEMO_PLACE, generateDemo } from "../domain/demo.js";
+import { buildDashboard } from "../domain/metrics.js";
+import { buildReport } from "../domain/report.js";
 import { createMemoryStore } from "./memory.fake.js";
 import { createAdminReportsUsecases } from "./adminReports.js";
 import { createSurveyUsecases } from "./survey.js";
@@ -92,4 +94,81 @@ test("given デモデータと実データ / when デモデータを消す / the
   assert.deepEqual(store.data.participants.map((x) => x.code), ["0001"]);
   assert.deepEqual(store.data.attendances.map((a) => a.participantId), [p.id]);
   assert.equal(await reports.demoPresent(), false);
+});
+
+// ---------- ダッシュボード・報告書 ----------
+
+// 実データの会・参加者と、デモ会場の会・テストの会・デモの人・テストの人を混ぜる
+async function mixed(store: Store) {
+  await store.repos.questions.insertIfMissing([]);
+  const q = await store.repos.questions.create({ key: "q_custom", title: "朝ごはんは？", hint: "", type: "single", options: ["毎日", "ときどき"], optional: true, builtin: false, sort: 100, enabled: true });
+  const real = await addEvent(store, { date: "2026-12-01" });
+  const demoEv = await addEvent(store, { date: "2026-12-02", place: DEMO_PLACE });
+  const testEv = await addEvent(store, { date: "2026-12-03", isTest: true });
+  const a = addPerson(store, { code: "0001", name: "本物 一郎", gender: "男性", town: "豊中市" });
+  const b = addPerson(store, { code: "0002", name: null, gender: "女性" });
+  const d = addPerson(store, { code: "0003", name: `${DEMO_NAME_PREFIX}山田 花子`, gender: "女性" });
+  const t = addPerson(store, { code: "0004", name: "試し 三郎", isTest: true, gender: "男性" });
+  addAttendance(store, { eventId: real.id, participantId: a.id, moodBefore: 3, moodAfter: 4 });
+  addAttendance(store, { eventId: real.id, participantId: b.id, role: "担当" });
+  addAttendance(store, { eventId: real.id, participantId: d.id });
+  addAttendance(store, { eventId: real.id, participantId: t.id });
+  addAttendance(store, { eventId: demoEv.id, participantId: a.id });
+  addAttendance(store, { eventId: testEv.id, participantId: b.id });
+  store.data.answers.push(
+    { participantId: a.id, questionId: q.id, value: "毎日", createdAt: new Date("2026-12-01T01:00:00Z") },
+    { participantId: d.id, questionId: q.id, value: "ときどき", createdAt: new Date("2026-12-01T01:00:00Z") },
+  );
+  return { q, real, a, b };
+}
+
+test("given 追加した質問と回答 / when ダッシュボード / then 最初からある質問を入れたうえで、builtin でない質問とその回答を含めて集計する", async () => {
+  const { store, reports } = setup();
+  const { q } = await mixed(store);
+  const d = await reports.dashboard({ excludeDemo: false, hideSmall: false });
+  assert.ok(store.data.questions.some((x) => x.builtin)); // 最初からある質問を入れた
+  assert.deepEqual(d.breakdowns.custom.map((c) => [c.id, c.title, c.answered]), [[q.id, "朝ごはんは？", 2]]);
+  assert.equal(d.kpis.events, 3);
+  assert.equal(d.kpis.visits, 6);
+});
+
+test("given デモ・テストの記録 / when デモを除いてダッシュボード / then 実際の会と実際の人の出席・回答だけで集計する", async () => {
+  const { store, reports } = setup();
+  const { q, real, a, b } = await mixed(store);
+  const d = await reports.dashboard({ excludeDemo: true, hideSmall: false });
+  assert.equal(d.kpis.events, 1);
+  assert.equal(d.kpis.visits, 2);
+  assert.equal(d.kpis.uniques, 2);
+  assert.deepEqual(d.breakdowns.custom.map((c) => [c.id, c.answered]), [[q.id, 1]]);
+  const evs = [store.data.events.find((e) => e.id === real.id)!];
+  const ps = (await store.repos.participants.list({ excludeDemo: true }));
+  assert.deepEqual(ps.map((p) => p.id), [a.id, b.id]);
+  const as = store.data.attendances.filter((x) => x.eventId === real.id && [a.id, b.id].includes(x.participantId));
+  const customQuestions = [{ id: q.id, title: q.title, type: q.type, options: q.options }];
+  const answers = [{ participantId: a.id, questionId: q.id, value: "毎日" }];
+  assert.deepEqual(d, buildDashboard({ events: evs, participants: ps, attendances: as, customQuestions, answers }, {}));
+});
+
+test("given 5人未満の区分 / when hideSmall を付けてダッシュボード / then 5人未満を隠し、付けなければ隠さない", async () => {
+  const { store, reports } = setup();
+  await mixed(store);
+  const shown = await reports.dashboard({ excludeDemo: true, hideSmall: false });
+  const hidden = await reports.dashboard({ excludeDemo: true, hideSmall: true });
+  assert.deepEqual(shown.breakdowns.gender.map((g) => g.count), [1, 1]);
+  assert.deepEqual(hidden.breakdowns.gender.map((g) => g.count), [null, null]);
+});
+
+test("given 会と出席 / when 報告書 / then asOf を今日（Asia/Tokyo）にし、ダッシュボードと報告書を同じ範囲で返す。hideSmall なら5人未満を隠す", async () => {
+  const { store, reports } = setup();
+  const { real, a, b } = await mixed(store);
+  const range = { from: "2026-11-01", to: "2026-12-31", kind: "朝ご飯会", host: "みゆき会" };
+  const r = await reports.report({ excludeDemo: true, hideSmall: true, ...range });
+  const evs = [store.data.events.find((e) => e.id === real.id)!];
+  const ps = await store.repos.participants.list({ excludeDemo: true });
+  const as = store.data.attendances.filter((x) => x.eventId === real.id && [a.id, b.id].includes(x.participantId));
+  assert.deepEqual(r.dashboard, buildDashboard({ events: evs, participants: ps, attendances: as }, { ...range, suppressBelow: 5 }));
+  assert.deepEqual(r.report, buildReport({ events: evs, participants: ps, attendances: as }, { ...range, suppressBelow: 5, asOf: "2026-12-13" }));
+  const open = await reports.report({ excludeDemo: true, hideSmall: false, ...range });
+  assert.deepEqual(open.report, buildReport({ events: evs, participants: ps, attendances: as }, { ...range, asOf: "2026-12-13" }));
+  assert.notDeepEqual(open.dashboard.breakdowns.gender, r.dashboard.breakdowns.gender);
 });
