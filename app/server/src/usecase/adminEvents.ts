@@ -35,10 +35,32 @@ export function createAdminEventsUsecases({ events, attendances, participants, n
   }
 
   // ---------- 出席 ----------
+  function setAttendanceRole(id: number, role: string) {
+    return attendances.setRole(id, role);
+  }
+
+  function deleteAttendance(id: number) {
+    return attendances.delete(id);
+  }
+
+  // ---------- 参加者（名前は DB にあるが返さない） ----------
+  async function listParticipants(filter: DemoFilter) {
+    return (await participants.list(filter)).map(toAdminParticipant);
+  }
+
+  async function setParticipantTest(code: string, isTest: boolean) {
+    const p = await participants.setIsTest(code, isTest);
+    return p ? toAdminParticipant(p) : null;
+  }
+
   return {
     listEvents,
     createEvent,
     updateEvent,
     eventDetail,
+    setAttendanceRole,
+    deleteAttendance,
+    listParticipants,
+    setParticipantTest,
   };
 }

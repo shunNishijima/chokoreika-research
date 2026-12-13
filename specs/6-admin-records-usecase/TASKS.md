@@ -10,7 +10,7 @@
   - 先に書くテスト: `app/server/src/usecase/adminEvents.test.ts` の「会の一覧は新しい順で出席数を付け、デモを除く指定ならデモ会場・テストの会を除く」「会の作成は新しい受付トークンを振る」「会の更新は渡した項目だけ変え、ない会は null」「会の詳細は受付時刻の順の出席を名前なしで返し、ない会は null」
   - 実装: `src/usecase/ports.ts`（型とメソッド）、`src/usecase/memory.fake.ts`、`src/usecase/adminEvents.ts`
   - 完了条件: `npm test -w server` が通る
-- [ ] **2. adminEvents usecase: 出席の役割・削除、参加者の一覧・テストの印**
+- [x] **2. adminEvents usecase: 出席の役割・削除、参加者の一覧・テストの印**
   - 先に書くテスト: `app/server/src/usecase/adminEvents.test.ts` の「出席の役割を変え、ない出席は null」「出席を消す」「参加者の一覧は ID 順で名前を含まず、デモを除く指定なら名前の目印・テストの印の人を除く」「テストの印を変えた参加者を名前なしで返し、ない ID は null」
   - 実装: `src/usecase/ports.ts`、`src/usecase/memory.fake.ts`、`src/usecase/adminEvents.ts`
   - 完了条件: `npm test -w server` が通る
