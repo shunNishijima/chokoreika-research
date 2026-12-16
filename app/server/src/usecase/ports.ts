@@ -53,7 +53,8 @@ export type ParticipantAttributes = {
 };
 export type ParticipantRecord = { id: number; code: string; name: string | null };
 // 参加者の全列（管理で使う）。名前を含むので、管理 API に出すときは domain/adminView.ts の toAdminParticipant を通す
-export type ParticipantDetail = ParticipantRecord & Omit<ParticipantAttributes, "name"> & { consent: boolean; isTest: boolean; createdAt: Date };
+// externalId は仮会員ID（SC の名簿の番号。過去の記録の取り込みで付く）
+export type ParticipantDetail = ParticipantRecord & Omit<ParticipantAttributes, "name"> & { externalId: string | null; consent: boolean; isTest: boolean; createdAt: Date };
 
 export type AttendanceRecord = {
   id: number;
@@ -99,8 +100,8 @@ export type NewImport = {
   admin: string;
   // 作る会・参加者・出席（作成日時・受付時刻は usecase が決める）
   events: (NewEvent & { createdAt: Date })[];
-  // 同意しない人は attributes を空にする
-  people: { consent: boolean; attributes: Partial<ParticipantAttributes>; createdAt: Date }[];
+  // 同意しない人は attributes を空にする（仮会員IDは個人情報ではないので残す）
+  people: { externalId: string | null; consent: boolean; attributes: Partial<ParticipantAttributes>; createdAt: Date }[];
   attendances: { event: ImportRef; person: ImportRef; role: string; moodBefore: number | null; moodAfter: number | null; checkedInAt: Date }[];
 };
 // 取り込みの履歴。events・participants・attendances はその取り込みで作った数

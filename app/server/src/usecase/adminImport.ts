@@ -30,6 +30,8 @@ export type ImportSummary = {
   events: { date: string; kind: string; host: string; place: string; existing: boolean; attendances: number }[];
   newPeople: number;
   linkedById: number;
+  // 仮会員IDで既にいる人にまとめた人数
+  linkedByExternalId: number;
   linkedByName: number;
   attendances: number;
   // 同じ人・同じ会の重なりの行数（1回として数える）
@@ -51,10 +53,13 @@ export function createAdminImportUsecases({ events, participants, imports, newTo
 
     const cleaned = cleanRows(raw, tokyoDate(now()));
     // まとめる先はデモ・テストでない会と人だけ
-    const [evs, ps] = await Promise.all([events.list({ excludeDemo: true }), participants.list({ excludeDemo: true })]);
+    const [evs, ps, all] = await Promise.all([events.list({ excludeDemo: true }), participants.list({ excludeDemo: true }), participants.list({ excludeDemo: false })]);
+    // デモ・テストの人の仮会員ID（一意なので新しい人には使えない）
+    const realIds = new Set(ps.map((p) => p.id));
     const plan = planImport(cleaned.rows, {
       events: evs.map(({ id, date, kind, host }) => ({ id, date, kind, host })),
-      participants: ps.map(({ id, code, name }) => ({ id, code, name })),
+      participants: ps.map(({ id, code, name, externalId }) => ({ id, code, name, externalId })),
+      reservedExternalIds: all.filter((p) => !realIds.has(p.id) && p.externalId).map((p) => p.externalId!),
     });
     const errors = [...cleaned.errors, ...plan.errors].sort((a, b) => a.line - b.line);
     const perEvent = new Map<string, number>();
@@ -67,6 +72,7 @@ export function createAdminImportUsecases({ events, participants, imports, newTo
       events: plan.events.map((e) => ({ date: e.date, kind: e.kind, host: e.host, place: e.place, existing: e.existingId !== null, attendances: perEvent.get(e.key) ?? 0 })),
       newPeople: plan.newPeople.length,
       linkedById: plan.linked.byId,
+      linkedByExternalId: plan.linked.byExternalId,
       linkedByName: plan.linked.byName,
       attendances: plan.attendances.length,
       duplicates: plan.duplicates,
@@ -81,8 +87,8 @@ export function createAdminImportUsecases({ events, participants, imports, newTo
       fileName,
       admin,
       events: newEvents.map((e) => ({ date: e.date, kind: e.kind, host: e.host, place: e.place, nextDate: null, kioskToken: newToken(), createdAt: importedAt(e.date) })),
-      // 同意しない人は名前や属性を保存しない（受付と同じ）
-      people: plan.newPeople.map((p) => ({ consent: p.consent, attributes: p.consent ? { name: p.name, ...p.attrs } : {}, createdAt: importedAt(p.firstDate) })),
+      // 同意しない人は名前や属性を保存しない（受付と同じ）。仮会員IDは個人情報ではないので残す
+      people: plan.newPeople.map((p) => ({ externalId: p.externalId, consent: p.consent, attributes: p.consent ? { name: p.name, ...p.attrs } : {}, createdAt: importedAt(p.firstDate) })),
       attendances: plan.attendances.map((a) => ({
         event: eventRef.get(a.eventKey)!, person: a.person, role: a.role, moodBefore: a.moodBefore, moodAfter: a.moodAfter, checkedInAt: importedAt(a.date),
       })),

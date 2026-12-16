@@ -12,7 +12,7 @@ import type { SurveyUsecases } from "./survey.js";
 
 // CSV 出力で出す列（許可リスト。参加者の名前の列はどれにも入れない）
 export const CSV_COLUMNS = {
-  "participants.csv": ["code", "consent", "ageGroup", "gender", "town", "club", "trigger", "livingAlone", "mobility", "birthYear", "createdAt"],
+  "participants.csv": ["code", "externalId", "consent", "ageGroup", "gender", "town", "club", "trigger", "livingAlone", "mobility", "birthYear", "createdAt"],
   "attendances.csv": ["date", "kind", "code", "role", "checkedInAt", "checkedOutAt", "moodBefore", "moodAfter"],
   "answers.csv": ["code", "question", "value", "answeredAt"],
   "events.csv": ["id", "date", "kind", "place", "host", "nextDate"],

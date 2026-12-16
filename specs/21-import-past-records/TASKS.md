@@ -45,7 +45,7 @@
   - 先に書くテスト: なし（11・12 のテストで使う）
   - 実装: `app/server/src/db/schema.ts`、`npm run db:generate -w server -- --name participant_external_id`
   - 完了条件: `npm run typecheck`・`npm test -w server` が通る
-- [ ] **11. usecase・infra・http: 仮会員IDの保存と、一覧・CSV**
+- [x] **11. usecase・infra・http: 仮会員IDの保存と、一覧・CSV**
   - 先に書くテスト: `app/server/src/usecase/adminImport.test.ts` の「仮会員IDで取り込むと保存され、もう一度取り込むと同じ人にまとまる。同意なしでも仮会員IDは残る」、`app/server/src/domain/adminView.test.ts`・`app/server/src/usecase/adminReports.test.ts`（participants.csv の見出し）、`app/server/src/http/import.test.ts` の「仮会員IDのある表をもう一度取り込むと新しい参加者はできない」
   - 実装: `ports.ts`（`ParticipantDetail.externalId`・`NewImport` の people）、`memory.fake.ts`、`adminImport.ts`（`linkedByExternalId`）、`infra/importRepository.ts`、`domain/adminView.ts`、`usecase/adminReports.ts`
   - 完了条件: `npm test -w server` が通る

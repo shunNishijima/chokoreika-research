@@ -7,14 +7,14 @@ import type {
 } from "./ports.js";
 
 // 同意しない人は属性を持たない（undefined）。Drizzle では null になる
-type StoredParticipant = ParticipantRecord & Partial<ParticipantAttributes> & { consent: boolean; isTest: boolean; createdAt: Date };
+type StoredParticipant = ParticipantRecord & Partial<ParticipantAttributes> & { externalId?: string | null; consent: boolean; isTest: boolean; createdAt: Date };
 type StoredAttendance = AttendanceRecord;
 
 const ATTRIBUTE_KEYS = ["ageGroup", "gender", "town", "club", "trigger", "livingAlone", "mobility", "birthYear"] as const;
 // 表の1行と同じ形（属性がなければ null）
 function participantRow(p: StoredParticipant): ParticipantDetail {
   const attrs = Object.fromEntries(ATTRIBUTE_KEYS.map((k) => [k, p[k] ?? null])) as Omit<ParticipantAttributes, "name">;
-  return { id: p.id, code: p.code, consent: p.consent, name: p.name ?? null, ...attrs, isTest: p.isTest, createdAt: p.createdAt };
+  return { id: p.id, code: p.code, externalId: p.externalId ?? null, consent: p.consent, name: p.name ?? null, ...attrs, isTest: p.isTest, createdAt: p.createdAt };
 }
 
 export function createMemoryStore() {
@@ -253,7 +253,8 @@ export function createMemoryStore() {
       const pIds = input.people.map((p) => {
         last = makeCode(last);
         if (participants.some((x) => x.code === last)) throw new Error(`duplicate code ${last}`);
-        const row: StoredParticipant = { id: nextId(), code: last, consent: p.consent, ...p.attributes, name: p.attributes.name ?? null, isTest: false, createdAt: p.createdAt };
+        if (p.externalId && participants.some((x) => x.externalId === p.externalId)) throw new Error(`duplicate external id ${p.externalId}`);
+        const row: StoredParticipant = { id: nextId(), code: last, externalId: p.externalId, consent: p.consent, ...p.attributes, name: p.attributes.name ?? null, isTest: false, createdAt: p.createdAt };
         participants.push(row);
         importOf.participants.set(row.id, imp.id);
         return row.id;

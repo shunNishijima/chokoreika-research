@@ -23,7 +23,7 @@ export function drizzleImportRepository(db: Db): ImportRepository {
         for (const p of input.people) {
           last = makeCode(last);
           const [row] = await tx.insert(participants)
-            .values({ code: last, consent: p.consent, ...p.attributes, importId: imp.id, createdAt: p.createdAt })
+            .values({ code: last, externalId: p.externalId, consent: p.consent, ...p.attributes, importId: imp.id, createdAt: p.createdAt })
             .returning({ id: participants.id });
           pIds.push(row.id);
         }
