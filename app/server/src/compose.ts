@@ -5,6 +5,7 @@ import { createHttpApp, type AdminAuthenticator } from "./http/app.js";
 import { randomQuestionKey, randomToken, scryptPasscodes } from "./infra/crypto.js";
 import { createRepositories } from "./infra/index.js";
 import { createAdminEventsUsecases } from "./usecase/adminEvents.js";
+import { createAdminImportUsecases } from "./usecase/adminImport.js";
 import { createAdminReportsUsecases } from "./usecase/adminReports.js";
 import { createAdminSurveyUsecases } from "./usecase/adminSurvey.js";
 import { createKioskUsecases } from "./usecase/kiosk.js";
@@ -22,5 +23,6 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
   const adminEvents = createAdminEventsUsecases({ ...repos, newToken: randomToken });
   const adminSurvey = createAdminSurveyUsecases({ ...repos, survey, newQuestionKey: randomQuestionKey });
   const adminReports = createAdminReportsUsecases({ ...repos, survey, newToken: randomToken, now: () => new Date() });
-  return createHttpApp({ sessionSecret, authenticateAdmin, kiosk, kioskDevice, adminEvents, adminSurvey, adminReports });
+  const adminImport = createAdminImportUsecases({ ...repos, newToken: randomToken, now: () => new Date() });
+  return createHttpApp({ sessionSecret, authenticateAdmin, kiosk, kioskDevice, adminEvents, adminSurvey, adminReports, adminImport });
 }

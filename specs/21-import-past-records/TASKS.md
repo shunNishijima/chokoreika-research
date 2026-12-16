@@ -17,7 +17,7 @@
   - 先に書くテスト: `app/server/src/usecase/adminImport.test.ts` の「日付の列がない・記録の行がない」「確認は数と直すところを返し、何も保存しない」「直すところがあれば取り込まない」「取り込むと会・人・出席を 10:00（Asia/Tokyo）で作り、既存の会・人にまとめ、同意なしの人は属性を保存しない」「デモ・テストの会や人にはまとめない」「既にある出席は入れずに数える」「取り消すとその取り込みの出席と、ほかに記録のない会・人が消え、受付の記録は残る」
   - 実装: `app/server/src/usecase/ports.ts`（`ImportRepository` と型）、`memory.fake.ts`、`app/server/src/usecase/adminImport.ts`
   - 完了条件: `npm test -w server` が通る
-- [ ] **4. infra・http・組み立て**
+- [x] **4. infra・http・組み立て**
   - 先に書くテスト: `app/server/src/http/import.test.ts`（管理者でなければ 401、日付の列がない表は 400、直すところがあれば入れない、確認 → 取り込み → 集計 → もう一度 → 取り消し、受付の記録は残る）、`app/server/src/http/adminNoNames.test.ts` に取り込みの API を足す、`app/server/src/usecase/architecture.test.ts` に `http/adminImport.ts` を足す
   - 実装: `app/server/src/infra/importRepository.ts`、`infra/index.ts`、`app/server/src/http/adminImport.ts`、`http/app.ts`、`compose.ts`
   - 完了条件: `npm run typecheck`・`npm test` が通る
