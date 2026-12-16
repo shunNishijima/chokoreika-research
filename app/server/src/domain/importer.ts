@@ -9,6 +9,7 @@ export const IMPORT_COLUMNS = [
   { key: "host", label: "主催の老人会", note: "" },
   { key: "place", label: "会場", note: "" },
   { key: "code", label: "参加者ID", note: "受付で渡した4桁の番号。わかれば" },
+  { key: "externalId", label: "仮会員ID", note: "名簿の番号（H001 など）。同じ番号は同じ人として数える" },
   { key: "name", label: "名前", note: "同じ名前は同じ人として数える" },
   { key: "consent", label: "記録への同意", note: "はい / いいえ。空欄ならはい" },
   { key: "ageGroup", label: "年代", note: CHOICES.ageGroup.join(" / ") },
@@ -33,6 +34,7 @@ const ALIASES: Record<string, ImportKey> = {
   主催の老人会: "host", 主催: "host",
   会場: "place", 場所: "place",
   参加者id: "code", id: "code", 番号: "code", 参加者番号: "code",
+  仮会員id: "externalId", 仮id: "externalId", 会員id: "externalId", 会員番号: "externalId", 名簿id: "externalId",
   名前: "name", 氏名: "name", お名前: "name",
   記録への同意: "consent", 同意: "consent",
   年代: "ageGroup", 性別: "gender", 生まれ年: "birthYear", 生年: "birthYear",
@@ -86,11 +88,14 @@ export const importedAt = (date: string) => new Date(`${date}T10:00:00+09:00`);
 export type CleanRow = {
   line: number; // Excel での行番号（見出しが1行目）
   date: string; kind: string; host: string; place: string;
-  code: string | null; name: string | null; consent: boolean;
+  code: string | null; externalId: string | null; name: string | null; consent: boolean;
   attrs: { ageGroup: string | null; gender: string | null; birthYear: number | null; town: string | null; club: string | null; trigger: string | null; livingAlone: string | null; mobility: string | null };
   role: string; moodBefore: number | null; moodAfter: number | null;
 };
 export type RowError = { line: number; message: string };
+
+// 性別の書き方の揺れ（null は空欄として読む）
+const GENDER_ALIASES: Record<string, string | null> = { 男: "男性", 女: "女性", 不明: null, 性別不明: null };
 
 const YES = ["はい", "あり", "有", "○", "〇", "yes", "y", "1", "true"];
 const NO = ["いいえ", "なし", "無", "×", "no", "n", "0", "false"];
@@ -111,8 +116,9 @@ export function cleanRows(rows: RawRow[], today: string): { rows: CleanRow[]; er
       if (v && v.length > max) { bad.push(`${label}が長すぎます（${max}文字まで）`); return null; }
       return v;
     };
-    const choice = (k: ImportKey, label: string, values: readonly string[]) => {
-      const v = r[k] ?? null;
+    const choice = (k: ImportKey, label: string, values: readonly string[], alias: Record<string, string | null> = {}) => {
+      const raw = r[k] ?? null;
+      const v = raw !== null && raw in alias ? alias[raw] : raw;
       if (v && !values.includes(v)) { bad.push(`${label}「${v}」は選択肢（${values.join("・")}）にありません`); return null; }
       return v;
     };
@@ -129,13 +135,20 @@ export function cleanRows(rows: RawRow[], today: string): { rows: CleanRow[]; er
       if (/^\d{1,4}$/.test(c)) code = c.padStart(4, "0");
       else bad.push(`参加者ID「${r.code}」は4桁までの数字で書いてください`);
     }
+    // 仮会員ID（名簿の番号）。全角の英数字は半角にし、大文字・小文字はそのまま
+    let externalId: string | null = null;
+    if (r.externalId) {
+      const x = r.externalId.normalize("NFKC").trim();
+      if (x.length > 40) bad.push("仮会員IDが長すぎます（40文字まで）");
+      else externalId = x || null;
+    }
     const c = (r.consent ?? "").toLowerCase();
     const consent = !c || YES.includes(c) ? true : NO.includes(c) ? false : (bad.push(`記録への同意「${r.consent}」は「はい」か「いいえ」で書いてください`), true);
     const row: CleanRow = {
       line, date: date ?? "", kind: text("kind", "会の種類") ?? "朝ご飯会", host: text("host", "主催の老人会") ?? "", place: text("place", "会場", 80) ?? "",
-      code, name: text("name", "名前"), consent,
+      code, externalId, name: text("name", "名前"), consent,
       attrs: {
-        ageGroup: choice("ageGroup", "年代", CHOICES.ageGroup), gender: choice("gender", "性別", CHOICES.gender),
+        ageGroup: choice("ageGroup", "年代", CHOICES.ageGroup), gender: choice("gender", "性別", CHOICES.gender, GENDER_ALIASES),
         birthYear: num("birthYear", "生まれ年", 1900, Number(today.slice(0, 4))),
         town: text("town", "市町村"), club: text("club", "老人会"),
         trigger: choice("trigger", "きっかけ", CHOICES.trigger), livingAlone: choice("livingAlone", "一人暮らし", CHOICES.livingAlone),
@@ -150,17 +163,21 @@ export function cleanRows(rows: RawRow[], today: string): { rows: CleanRow[]; er
   return { rows: out, errors };
 }
 
-// 取り込み先を決める（existing はデモ・テストでない会と人）。人は「参加者ID → 既存の人」「名前 → 既存で同じ名前の人が1人だけならその人、いなければ新しい人（ファイル内の同じ名前は同じ人）」「どちらもない → 行ごとに新しい人」
+// 取り込み先を決める（existing はデモ・テストでない会と人）。人は次の順で決める。
+// 「参加者ID → 既存の人」「仮会員ID → 既存で同じ仮会員IDの人、いなければ新しい人（ファイル内の同じ仮会員IDは名前が違っても同じ人。名前ではまとめない）」
+// 「名前 → 既存で同じ名前の人が1人だけならその人、いなければ新しい人（ファイル内の同じ名前は同じ人）」「どれもない → 行ごとに新しい人」
 export type Existing = {
   events: { id: number; date: string; kind: string; host: string }[];
-  participants: { id: number; code: string; name: string | null }[];
+  participants: { id: number; code: string; name: string | null; externalId?: string | null }[];
+  // デモ・テストの人が持っている仮会員ID（一意なので新しい人には使えない）
+  reservedExternalIds?: string[];
 };
 export type PlanPerson = { key: string; ref: { id: number } | { newIndex: number }; via: "id" | "name" | "new" };
 export type Plan = {
   events: { key: string; existingId: number | null; date: string; kind: string; host: string; place: string }[];
-  newPeople: { name: string | null; consent: boolean; attrs: CleanRow["attrs"]; firstDate: string }[];
+  newPeople: { externalId: string | null; name: string | null; consent: boolean; attrs: CleanRow["attrs"]; firstDate: string }[];
   attendances: { eventKey: string; person: { id: number } | { newIndex: number }; role: string; moodBefore: number | null; moodAfter: number | null; date: string }[];
-  linked: { byId: number; byName: number };
+  linked: { byId: number; byExternalId: number; byName: number };
   duplicates: number; // 同じ人が同じ会に2行以上（1回として数える）
   errors: RowError[];
 };
@@ -170,14 +187,17 @@ const nameKey = (s: string) => s.replace(/[\s　]+/g, "");
 export function planImport(rows: CleanRow[], existing: Existing): Plan {
   const errors: RowError[] = [];
   const byCode = new Map(existing.participants.map((p) => [p.code, p]));
+  const byExternalId = new Map(existing.participants.filter((p) => p.externalId).map((p) => [p.externalId!, p.id]));
+  const reserved = new Set(existing.reservedExternalIds ?? []);
   const byName = new Map<string, number[]>();
   for (const p of existing.participants) if (p.name) { const k = nameKey(p.name); byName.set(k, [...(byName.get(k) ?? []), p.id]); }
 
   const evKey = (r: CleanRow) => `${r.date}|${r.kind}|${r.host}`;
   const events = new Map<string, Plan["events"][number]>();
   const newPeople: Plan["newPeople"] = [];
-  const newByName = new Map<string, number>();
-  const linkedIds = { byId: new Set<number>(), byName: new Set<number>() };
+  // ファイル内の新しい人（`x:仮会員ID` か `n:名前`）の newPeople の添字
+  const newByKey = new Map<string, number>();
+  const linkedIds = { byId: new Set<number>(), byExternalId: new Set<number>(), byName: new Set<number>() };
   const attendances: Plan["attendances"] = [];
   const seen = new Set<string>();
   let duplicates = 0;
@@ -188,22 +208,28 @@ export function planImport(rows: CleanRow[], existing: Existing): Plan {
       const p = byCode.get(r.code);
       if (!p) { errors.push({ line: r.line, message: `参加者ID ${r.code} の人が見つかりません（わからなければ空欄にしてください）` }); continue; }
       person = { id: p.id }; linkedIds.byId.add(p.id);
-    } else if (r.name && (byName.get(nameKey(r.name))?.length ?? 0) > 1) {
+    } else if (r.externalId && byExternalId.has(r.externalId)) {
+      const id = byExternalId.get(r.externalId)!;
+      person = { id }; linkedIds.byExternalId.add(id);
+    } else if (r.externalId && reserved.has(r.externalId)) {
+      errors.push({ line: r.line, message: `仮会員ID ${r.externalId} はデモ・テストの参加者に使われています` }); continue;
+    } else if (!r.externalId && r.name && (byName.get(nameKey(r.name))?.length ?? 0) > 1) {
       // 管理 API には名前を出さない（#4）ので、メッセージにも名前は入れない
       errors.push({ line: r.line, message: `同じ名前の人がすでに${byName.get(nameKey(r.name))!.length}人います。参加者IDを書いてください` }); continue;
-    } else if (r.name && byName.has(nameKey(r.name))) {
+    } else if (!r.externalId && r.name && byName.has(nameKey(r.name))) {
       const id = byName.get(nameKey(r.name))![0];
       person = { id }; linkedIds.byName.add(id);
     } else {
-      const k = r.name ? nameKey(r.name) : null;
-      let idx = k ? newByName.get(k) : undefined;
+      const k = r.externalId ? `x:${r.externalId}` : r.name ? `n:${nameKey(r.name)}` : null;
+      let idx = k ? newByKey.get(k) : undefined;
       if (idx === undefined) {
-        idx = newPeople.push({ name: r.name, consent: r.consent, attrs: { ...r.attrs }, firstDate: r.date }) - 1;
-        if (k) newByName.set(k, idx);
+        idx = newPeople.push({ externalId: r.externalId, name: r.name, consent: r.consent, attrs: { ...r.attrs }, firstDate: r.date }) - 1;
+        if (k) newByKey.set(k, idx);
       } else {
         // 同じ人の2行目以降: 空いている項目だけ埋める。同意は「いいえ」が1行でもあれば記録しない
         const np = newPeople[idx];
         np.consent &&= r.consent;
+        np.name ??= r.name;
         for (const [a, v] of Object.entries(r.attrs) as [keyof CleanRow["attrs"], never][]) if (np.attrs[a] == null && v != null) np.attrs[a] = v;
         if (r.date < np.firstDate) np.firstDate = r.date;
       }
@@ -221,6 +247,6 @@ export function planImport(rows: CleanRow[], existing: Existing): Plan {
   }
   return {
     events: [...events.values()].sort((a, b) => a.date.localeCompare(b.date)),
-    newPeople, attendances, linked: { byId: linkedIds.byId.size, byName: linkedIds.byName.size }, duplicates, errors,
+    newPeople, attendances, linked: { byId: linkedIds.byId.size, byExternalId: linkedIds.byExternalId.size, byName: linkedIds.byName.size }, duplicates, errors,
   };
 }
