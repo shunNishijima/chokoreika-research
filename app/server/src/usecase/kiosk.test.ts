@@ -83,6 +83,7 @@ test("given いろいろな会 / when 会の一覧 / then 直近60日（UTC の�
 test("given 試用モード / when 会を始める / then 東京の今日の日付で作り、老人会を一覧に足す", async () => {
   const { store, kiosk } = setup({ kioskOpen: true });
   const r = await kiosk.startEvent({ club: "ひまわり会", kind: "朝ご飯会", nextDate: "2026-12-20" });
+  assert.ok(r.ok);
   assert.equal(r.created, true);
   assert.equal(r.event.date, "2026-12-13");
   assert.equal(r.event.host, "ひまわり会");
@@ -96,6 +97,7 @@ test("given 同じ日・老人会・種類の会がある / when 会を始める
   const { store, kiosk } = setup({ kioskOpen: true });
   const a = await kiosk.startEvent({ club: "ひまわり会", kind: "朝ご飯会", nextDate: "2026-12-20" });
   const b = await kiosk.startEvent({ club: "ひまわり会", kind: "朝ご飯会" });
+  assert.ok(a.ok && b.ok);
   assert.equal(b.created, false);
   assert.equal(b.event.id, a.event.id);
   assert.equal(store.data.events[0].nextDate, "2026-12-20");
@@ -105,6 +107,36 @@ test("given 同じ日・老人会・種類の会がある / when 会を始める
   assert.equal(c.created, true);
   assert.notEqual(c.event.id, a.event.id);
   assert.equal(store.data.options.filter((o) => o.label === "ひまわり会").length, 1);
+});
+
+test("given 日付を指定 / when 会を始める / then その日付の会を作り、同じ老人会・活動・日付なら同じ会を開く", async () => {
+  const { store, kiosk } = setup({ kioskOpen: true });
+  const past = await kiosk.startEvent({ club: "ひまわり会", kind: "朝ご飯会", date: "2026-12-06" });
+  assert.ok(past.ok);
+  assert.equal(past.created, true);
+  assert.equal(past.event.date, "2026-12-06");
+  const again = await kiosk.startEvent({ club: "ひまわり会", kind: "朝ご飯会", date: "2026-12-06" });
+  assert.ok(again.ok);
+  assert.equal(again.created, false);
+  assert.equal(again.event.id, past.event.id);
+  // 同じ老人会・活動でも、日付が違えば別の会（日付なしは東京の今日 2026-12-13）
+  const today = await kiosk.startEvent({ club: "ひまわり会", kind: "朝ご飯会" });
+  assert.ok(today.ok);
+  assert.equal(today.created, true);
+  assert.equal(today.event.date, "2026-12-13");
+  const future = await kiosk.startEvent({ club: "ひまわり会", kind: "朝ご飯会", date: "2027-12-13" });
+  assert.ok(future.ok);
+  assert.equal(future.event.date, "2027-12-13");
+  assert.equal(store.data.events.length, 3);
+});
+
+test("given 使えない日付 / when 会を始める / then 作らずに invalid-date を返す", async () => {
+  const { store, kiosk } = setup({ kioskOpen: true });
+  for (const date of ["2025-02-30", "1999-12-31", "2027-12-14", "2026/12/13"]) {
+    assert.deepEqual(await kiosk.startEvent({ club: "ひまわり会", kind: "朝ご飯会", date }), { ok: false, error: "invalid-date" }, date);
+  }
+  assert.equal(store.data.events.length, 0);
+  assert.equal(store.data.options.filter((o) => o.label === "ひまわり会").length, 0);
 });
 
 test("given 出さない質問がある / when セッション / then 選択肢リストと、出す質問だけを返す", async () => {
