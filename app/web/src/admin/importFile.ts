@@ -97,3 +97,33 @@ export async function readImportFile(file: File): Promise<ImportSheet[]> {
   const { default: readXlsxFile } = await import("read-excel-file/browser");
   return sheetsFromWorkbook(await readXlsxFile(file));
 }
+
+// POST /api/admin/import の結果（参加者の名前は含まない）
+export type ImportSummary = {
+  rows: number;
+  errorCount: number;
+  errors: { line: number; message: string }[];
+  unknownColumns: string[];
+  events: { date: string; kind: string; host: string; place: string; existing: boolean; attendances: number }[];
+  newPeople: number;
+  linkedById: number;
+  linkedByName: number;
+  attendances: number;
+  duplicates: number;
+  imported?: { id: number; events: number; participants: number; attendances: number; alreadyThere: number };
+  error?: string;
+};
+// GET /api/admin/imports の行
+export type ImportHistoryRow = { id: number; fileName: string; admin: string; events: number; participants: number; attendances: number; createdAt: string };
+
+const EMPTY_SUMMARY: ImportSummary = {
+  rows: 0, errorCount: 0, errors: [], unknownColumns: [], events: [], newPeople: 0, linkedById: 0, linkedByName: 0, attendances: 0, duplicates: 0,
+};
+
+// 400 の本文（理由だけのことも、直すところつきの結果のこともある）を結果にする。理由のない本文は null
+export function importSummaryFromError(text: string): ImportSummary | null {
+  let body: unknown;
+  try { body = JSON.parse(text); } catch { return null; }
+  if (!body || typeof body !== "object" || typeof (body as { error?: unknown }).error !== "string") return null;
+  return { ...EMPTY_SUMMARY, ...(body as Partial<ImportSummary>) };
+}

@@ -25,7 +25,7 @@
   - 先に書くテスト: `app/web/test/importFile.test.tsx` の「CSV の引用符・カンマ・改行・CRLF」「UTF-8 と Shift_JIS と BOM」「Excel のセル（日付・数・空）を文字にし、記録のないシートを除く」「ひな形は BOM 付きの見出し行」「期間の表示」
   - 実装: `app/web/src/admin/importFile.ts`、`app/web/package.json`（`read-excel-file`）
   - 完了条件: `npm test -w web` が通る
-- [ ] **6. web: 「過去の記録」タブ**
+- [x] **6. web: 「過去の記録」タブ**
   - 先に書くテスト: なし（表示とイベントだけ。ロジックは 5 でテスト済み）
   - 実装: `app/web/src/admin/Import.tsx`、`app/web/src/admin/Admin.tsx`
   - 完了条件: `npm run typecheck`・`npm run build` が通り、受付の画面のチャンクに `read-excel-file` が入らない

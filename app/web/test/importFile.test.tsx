@@ -1,7 +1,7 @@
 // 過去の記録の取り込み: ファイルを表にする純粋ロジック（CSV・Excel のセル・ひな形・期間の表示）
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cellText, decodeCsv, fileKind, IMPORT_COLUMNS, parseCsv, periodText, readImportFile, sheetsFromWorkbook, templateCsv } from "../src/admin/importFile";
+import { cellText, decodeCsv, fileKind, IMPORT_COLUMNS, importSummaryFromError, parseCsv, periodText, readImportFile, sheetsFromWorkbook, templateCsv } from "../src/admin/importFile";
 
 test("given 引用符・カンマ・改行・CRLF を含む CSV / when 表にする / then セルどおりに分ける", () => {
   assert.deepEqual(parseCsv('日付,名前\r\n2025/4/5,"山田, 花子"\r\n2025/4/6,"一行目\n二行目"\n2025/4/7,"言った""はい"""\n'), [
@@ -66,4 +66,15 @@ test("given CSV・古い .xls のファイル / when 読む / then CSV は表に
   const csv = new File([new TextEncoder().encode("﻿日付,名前\r\n2025/4/5,山田\r\n")], "過去.csv");
   assert.deepEqual(await readImportFile(csv), [{ name: "過去.csv", table: [["日付", "名前"], ["2025/4/5", "山田"]] }]);
   await assert.rejects(readImportFile(new File([""], "過去.xls")), /\.xlsx/);
+});
+
+test("given 取り込みの API が 400 で返した本文 / when 結果にする / then 足りない項目を空で埋め、JSON でなければ null", () => {
+  const s = importSummaryFromError('{"error":"1行目に「日付」の列が見つかりません","unknownColumns":["メモ"]}');
+  assert.equal(s?.error, "1行目に「日付」の列が見つかりません");
+  assert.deepEqual(s?.unknownColumns, ["メモ"]);
+  assert.deepEqual([s?.events, s?.errors, s?.errorCount, s?.attendances], [[], [], 0, 0]);
+  const withErrors = importSummaryFromError(JSON.stringify({ rows: 2, errorCount: 1, errors: [{ line: 3, message: "x" }], error: "直すところがあるため取り込みませんでした" }));
+  assert.equal(withErrors?.errors[0].line, 3);
+  assert.equal(importSummaryFromError("Internal Server Error"), null);
+  assert.equal(importSummaryFromError('{"x":1}'), null);
 });
