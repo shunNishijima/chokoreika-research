@@ -13,7 +13,7 @@
   - 先に書くテスト: なし（3・4 のテストで使う）
   - 実装: `app/server/src/db/schema.ts`、`npm run db:generate -w server` で `drizzle/0006_*.sql` と `meta/`
   - 完了条件: `npm run typecheck`・`npm test -w server` が通る
-- [ ] **3. usecase: 確認・取り込み・履歴・取り消し**
+- [x] **3. usecase: 確認・取り込み・履歴・取り消し**
   - 先に書くテスト: `app/server/src/usecase/adminImport.test.ts` の「日付の列がない・記録の行がない」「確認は数と直すところを返し、何も保存しない」「直すところがあれば取り込まない」「取り込むと会・人・出席を 10:00（Asia/Tokyo）で作り、既存の会・人にまとめ、同意なしの人は属性を保存しない」「デモ・テストの会や人にはまとめない」「既にある出席は入れずに数える」「取り消すとその取り込みの出席と、ほかに記録のない会・人が消え、受付の記録は残る」
   - 実装: `app/server/src/usecase/ports.ts`（`ImportRepository` と型）、`memory.fake.ts`、`app/server/src/usecase/adminImport.ts`
   - 完了条件: `npm test -w server` が通る
