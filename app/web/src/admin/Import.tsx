@@ -104,7 +104,7 @@ export function Import() {
 
 function SummaryView({ sum }: { sum: ImportSummary }) {
   const newEv = sum.events.filter((e) => !e.existing).length;
-  const linked = sum.linkedById + sum.linkedByName;
+  const linked = sum.linkedById + sum.linkedByExternalId + sum.linkedByName;
   return (
     <div className="mt-5 space-y-4">
       {sum.error && <p role="alert" className="font-bold text-alert">{sum.error}</p>}
@@ -121,7 +121,7 @@ function SummaryView({ sum }: { sum: ImportSummary }) {
             <Stat label="記録の行" value={`${sum.rows}行`} />
             <Stat label="会" value={`${sum.events.length}回`} note={`新しく作る ${newEv}・すでにある ${sum.events.length - newEv}`} />
             <Stat label="出席" value={`${sum.attendances}件`} note={sum.duplicates ? `同じ人・同じ会の重なり ${sum.duplicates}行は1回に` : undefined} />
-            <Stat label="参加者" value={`新しく ${sum.newPeople}人`} note={linked ? `登録済みの人 ${linked}人（IDで ${sum.linkedById}・名前で ${sum.linkedByName}）` : undefined} />
+            <Stat label="参加者" value={`新しく ${sum.newPeople}人`} note={linked ? `登録済みの人 ${linked}人（IDで ${sum.linkedById}・仮会員IDで ${sum.linkedByExternalId}・名前で ${sum.linkedByName}）` : undefined} />
           </ul>
           <p className="text-ink-soft">期間: {periodText(sum.events)}</p>
           <details>

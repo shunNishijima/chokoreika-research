@@ -7,10 +7,11 @@ export const IMPORT_COLUMNS: readonly (readonly [string, string])[] = [
   ["主催の老人会", ""],
   ["会場", ""],
   ["参加者ID", "受付で渡した4桁の番号（わかる人だけ）"],
+  ["仮会員ID", "名簿の番号（H001 など）。同じ番号は名前が違っても同じ人として数え、次に取り込むときも同じ人にまとまります。番号がある行は名前ではまとめません"],
   ["名前", "同じ名前は同じ人として数えます。すでに同じ名前の人がいれば、その人の記録になります"],
   ["記録への同意", "はい / いいえ（空欄なら「はい」）。いいえの人は名前や属性を保存しません"],
   ["年代", "65歳未満 / 65〜74歳 / 75〜84歳 / 85歳以上 / 学生"],
-  ["性別", "男性 / 女性 / 答えない"],
+  ["性別", "男性 / 女性 / 答えない（男・女も読めます。不明は空欄として読みます）"],
   ["生まれ年", "西暦（1948 など）"],
   ["市町村", ""],
   ["老人会", "本人が入っている老人会"],
@@ -107,6 +108,7 @@ export type ImportSummary = {
   events: { date: string; kind: string; host: string; place: string; existing: boolean; attendances: number }[];
   newPeople: number;
   linkedById: number;
+  linkedByExternalId: number;
   linkedByName: number;
   attendances: number;
   duplicates: number;
@@ -117,7 +119,7 @@ export type ImportSummary = {
 export type ImportHistoryRow = { id: number; fileName: string; admin: string; events: number; participants: number; attendances: number; createdAt: string };
 
 const EMPTY_SUMMARY: ImportSummary = {
-  rows: 0, errorCount: 0, errors: [], unknownColumns: [], events: [], newPeople: 0, linkedById: 0, linkedByName: 0, attendances: 0, duplicates: 0,
+  rows: 0, errorCount: 0, errors: [], unknownColumns: [], events: [], newPeople: 0, linkedById: 0, linkedByExternalId: 0, linkedByName: 0, attendances: 0, duplicates: 0,
 };
 
 // 400 の本文（理由だけのことも、直すところつきの結果のこともある）を結果にする。理由のない本文は null
