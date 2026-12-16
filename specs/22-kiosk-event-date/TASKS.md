@@ -17,7 +17,7 @@
   - 先に書くテスト: `app/server/src/http/eventDate.test.ts` の「given 試用モード / when 日付を指定して会を始める / then その日付の会ができ、同じ日付なら同じ会、受付の記録はその会に入る」「given ありえない日付・2000年より前・1年より先・形の違う日付 / when 会を始める / then 400」「given 日付なし / when 会を始める / then 今日（日本時間）の会」
   - 実装: `app/server/src/http/kiosk.ts` の `POST /events` の zod に `date: dateString.optional()` を足し、usecase の結果が invalid-date なら 400
   - 完了条件: `npm test -w server` が通る（`neko.test.ts`・`architecture.test.ts` を含む）
-- [ ] **4. 手順と日付の表示の判定（web の純粋関数）**
+- [x] **4. 手順と日付の表示の判定（web の純粋関数）**
   - 先に書くテスト: `app/web/test/startEvent.test.tsx` の「given 今日と日付 / when 日付の区分 / then 過去の会・これからの会・今日」「given 日本時間の夜中 / when 今日の日付 / then 東京の日付」「given 手順 / when 番号 / then 老人会1・活動2・日付3、全体は3」
   - 実装: `app/web/src/kiosk/startEvent.ts`
   - 完了条件: `npm test -w web` が通る
