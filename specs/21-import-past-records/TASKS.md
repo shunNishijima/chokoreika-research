@@ -21,7 +21,7 @@
   - 先に書くテスト: `app/server/src/http/import.test.ts`（管理者でなければ 401、日付の列がない表は 400、直すところがあれば入れない、確認 → 取り込み → 集計 → もう一度 → 取り消し、受付の記録は残る）、`app/server/src/http/adminNoNames.test.ts` に取り込みの API を足す、`app/server/src/usecase/architecture.test.ts` に `http/adminImport.ts` を足す
   - 実装: `app/server/src/infra/importRepository.ts`、`infra/index.ts`、`app/server/src/http/adminImport.ts`、`http/app.ts`、`compose.ts`
   - 完了条件: `npm run typecheck`・`npm test` が通る
-- [ ] **5. web: ファイルの読み取り（純粋ロジック）**
+- [x] **5. web: ファイルの読み取り（純粋ロジック）**
   - 先に書くテスト: `app/web/test/importFile.test.tsx` の「CSV の引用符・カンマ・改行・CRLF」「UTF-8 と Shift_JIS と BOM」「Excel のセル（日付・数・空）を文字にし、記録のないシートを除く」「ひな形は BOM 付きの見出し行」「期間の表示」
   - 実装: `app/web/src/admin/importFile.ts`、`app/web/package.json`（`read-excel-file`）
   - 完了条件: `npm test -w web` が通る
