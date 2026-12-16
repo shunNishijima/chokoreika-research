@@ -33,7 +33,7 @@
   - 先に書くテスト: なし
   - 実装: `index.html`（管理画面のタブ・データ設計・使い方のタブ）、`design/index.html`（管理 API）
   - 完了条件: 取り込みのタブ・`imports` 表・API が書かれている
-- [ ] **8. 全体の確認**
+- [x] **8. 全体の確認**
   - 先に書くテスト: なし
   - 実装: `app/` で `npm run typecheck`・`npm test`・`npm run build`
   - 完了条件: すべて通る
