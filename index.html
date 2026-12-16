@@ -204,11 +204,11 @@ main section.panel{border-bottom:0}
     <div class="tw"><table class="types-table"><thead><tr><th>要素</th><th>使っているもの</th><th>役割</th></tr></thead><tbody><tr><td data-l="要素">画面</td><td data-l="使っているもの">React・Vite・Tailwind CSS、地図は d3-geo（SVG）</td><td data-l="役割">受付（/kiosk・/neko）と管理画面（/admin）</td></tr><tr><td data-l="要素">API</td><td data-l="使っているもの">Hono（Node.js）、入力検証は zod</td><td data-l="役割">受付・管理・集計・CSV・デモデータ</td></tr><tr><td data-l="要素">DB</td><td data-l="使っているもの">Cloud SQL（PostgreSQL 16）、ORM は Drizzle</td><td data-l="役割">参加者・会・出席・選択肢・設定。起動時にマイグレーション</td></tr><tr><td data-l="要素">実行環境</td><td data-l="使っているもの">Cloud Run（asia-northeast1）</td><td data-l="役割">画面と API を1つのサービスで配信。使っていないときは0台</td></tr><tr><td data-l="要素">デプロイ</td><td data-l="使っているもの">GitHub Actions（Workload Identity 連携、鍵なし）</td><td data-l="役割">main に push → テスト → 変更があったサービスだけ自動デプロイ</td></tr><tr><td data-l="要素">地図データ</td><td data-l="使っているもの">e-Stat 国勢調査 2020 小地域境界（大阪府）</td><td data-l="役割">市区町村単位（43）にまとめて同梱。大阪市・堺市は区をまとめて1つ</td></tr></tbody></table></div>
 
     <h3 style="margin-top:20px">2. 使う人と入口</h3>
-    <div class="tw"><table class="types-table"><thead><tr><th>使う人</th><th>入口</th><th>できること</th></tr></thead><tbody><tr><td data-l="使う人">運営のシニア（受付係）</td><td data-l="入口">受付 /kiosk（または /neko）</td><td data-l="できること">老人会と会の種類を入れて会を始める。参加者の受付を手伝う</td></tr><tr><td data-l="使う人">参加者（シニア・学生）</td><td data-l="入口">受付の iPad</td><td data-l="できること">今の気持ち、はじめての登録、ID で受付、退出</td></tr><tr><td data-l="使う人">運営（学生インターン など）</td><td data-l="入口">管理画面 /admin</td><td data-l="できること">ダッシュボード、会と出席の確認、役割の付与、参加者一覧、CSV、設定、デモデータ</td></tr></tbody></table></div>
+    <div class="tw"><table class="types-table"><thead><tr><th>使う人</th><th>入口</th><th>できること</th></tr></thead><tbody><tr><td data-l="使う人">運営のシニア（受付係）</td><td data-l="入口">受付 /kiosk（または /neko）</td><td data-l="できること">老人会・会の種類・いつの会か（今日／別の日）を入れて会を始める。参加者の受付を手伝う</td></tr><tr><td data-l="使う人">参加者（シニア・学生）</td><td data-l="入口">受付の iPad</td><td data-l="できること">今の気持ち、はじめての登録、ID で受付、退出</td></tr><tr><td data-l="使う人">運営（学生インターン など）</td><td data-l="入口">管理画面 /admin</td><td data-l="できること">ダッシュボード、会と出席の確認、役割の付与、参加者一覧、CSV、設定、デモデータ</td></tr></tbody></table></div>
 
     <h3 style="margin-top:20px">3. 画面遷移：標準の受付（/kiosk）</h3>
     <p class="small"><b>運営の準備（会ごとに1回）</b></p>
-    <div class="flow"><span>老人会を選ぶ<br><small>一覧から選ぶ／名前を入力</small></span><span>会の種類<br><small>朝ご飯会・映画会・ご飯会・その他</small></span><span>次回の日付<br><small>参加カードに印字／未定可</small></span><span>ようこそ（待ち受け）<br><small>同じ日・老人会・種類なら同じ会を開く</small></span></div>
+    <div class="flow"><span>老人会を選ぶ<br><small>一覧から選ぶ／名前を入力</small></span><span>会の種類<br><small>朝ご飯会・映画会・ご飯会・その他</small></span><span>いつの会か<br><small>今日／別の日（日付を選ぶ）</small></span><span>ようこそ（待ち受け）<br><small>同じ日・老人会・種類なら同じ会を開く</small></span></div>
     <p class="small" style="margin-top:12px"><b>参加者の受付（1人ずつ）</b></p>
     <div class="flow"><span>ようこそ<br><small>画面を押す</small></span><span>今の気持ち<br><small>5つの表情（来たときの気持ち）</small></span><span>はじめて／2回目以降<br><small>ここで分かれる</small></span></div>
     <div class="proposal" style="margin-top:10px">
@@ -273,11 +273,11 @@ main section.panel{border-bottom:0}
     <p class="small muted" style="margin-top:6px">iPad では Safari で受付の URL を開き、共有ボタン →「ホーム画面に追加」にすると、アプリのように全画面で使える。</p>
 
     <h3 style="margin-top:20px">全体の流れ</h3>
-    <div class="flow"><span>① 運営が会を始める<br><small>老人会 → 会の種類 → 次回の日付</small></span><span>② ようこそ<br><small>今の気持ち</small></span><span>③ 受付<br><small>はじめての方 / 2回目からの方</small></span><span>④ 退出<br><small>帰るときの気持ち</small></span><span>⑤ 管理画面で見る<br><small>ダッシュボード・開催・参加者</small></span></div>
+    <div class="flow"><span>① 運営が会を始める<br><small>老人会 → 会の種類 → いつの会か</small></span><span>② ようこそ<br><small>今の気持ち</small></span><span>③ 受付<br><small>はじめての方 / 2回目からの方</small></span><span>④ 退出<br><small>帰るときの気持ち</small></span><span>⑤ 管理画面で見る<br><small>ダッシュボード・開催・参加者</small></span></div>
 
     <h3 style="margin-top:24px">① 運営が会を始める（受付の最初）</h3>
-    <p class="small">iPad で受付を開くと、まず運営の人が3つ入れる。同じ日・同じ老人会・同じ種類なら、新しく作らずに同じ会を開く（iPad を2台使っても同じ会にまとまる）。</p>
-    <div class="shots"><figure class="shot"><img src="guide/img/k1_club.jpg" alt="1/3 どの老人会の会か。一覧から選ぶか「＋ 老人会の名前を入れる」" loading="lazy"><figcaption>1/3 どの老人会の会か。一覧から選ぶか「＋ 老人会の名前を入れる」</figcaption></figure><figure class="shot"><img src="guide/img/k2_kind.jpg" alt="2/3 何の会か（朝ご飯会・映画会・ご飯会・その他）" loading="lazy"><figcaption>2/3 何の会か（朝ご飯会・映画会・ご飯会・その他）</figcaption></figure><figure class="shot"><img src="guide/img/k3_next.jpg" alt="3/3 次回の日付。参加カードに書かれる。未定なら「まだ決まっていない」" loading="lazy"><figcaption>3/3 次回の日付。参加カードに書かれる。未定なら「まだ決まっていない」</figcaption></figure></div>
+    <p class="small">iPad で受付を開くと、まず運営の人が3つ入れる。同じ日・同じ老人会・同じ種類なら、新しく作らずに同じ会を開く（iPad を2台使っても同じ会にまとまる）。次回の日付（参加カードに書かれる）は受付では聞かない。出したいときは、前もって管理画面の「開催」で同じ日・老人会（主催）・種類の会を次回の日付付きで作っておく（受付で始めるとその会が開く）。</p>
+    <div class="shots"><figure class="shot"><img src="guide/img/k1_club.jpg" alt="1/3 どの老人会の会か。一覧から選ぶか「＋ 老人会の名前を入れる」" loading="lazy"><figcaption>1/3 どの老人会の会か。一覧から選ぶか「＋ 老人会の名前を入れる」</figcaption></figure><figure class="shot"><img src="guide/img/k2_kind.jpg" alt="2/3 何の会か（朝ご飯会・映画会・ご飯会・その他）" loading="lazy"><figcaption>2/3 何の会か（朝ご飯会・映画会・ご飯会・その他）</figcaption></figure><figure class="shot"><figcaption>3/3 いつの会か。「今日」を押すとすぐ受付が始まる。前の会やこれからの会の受付を入れるときは「別の日」で日付を選び（日付の横に「過去の会」「これからの会」と出る）、「この日付で受付を始める」を押す。選べるのは2000年1月1日から1年先まで</figcaption></figure></div>
 
     <h3 style="margin-top:24px">② ようこそ・今の気持ち</h3>
     <p class="small">ようこその画面が受付の待ち受けになる。参加者が画面を押すと、今の気持ちを5つの表情から選ぶ（来たときの気持ちとして記録）。右上の「読み上げ」をオンにすると質問を声で読む。左下は退出、右下は運営用の「会を選び直す」。</p>
@@ -312,7 +312,7 @@ main section.panel{border-bottom:0}
     <h3 style="margin-top:24px">運営の段取り（例）</h3>
     <ol class="small">
       <li>事前に管理画面の「設定」で町名と老人会を登録する（老人会は当日入力してもよい）</li>
-      <li>当日、iPad で受付を開き、老人会 → 会の種類 → 次回の日付 を入れる</li>
+      <li>当日、iPad で受付を開き、老人会 → 会の種類 → いつの会か（ふつうは「今日」）を入れる。次回の日付をカードに出したいときは、前もって管理画面の「開催」で会を作っておく</li>
       <li>ようこその画面のまま入口に置く。迷う人には担当が代わりに押す</li>
       <li>帰りに「お帰りの方（退出）」で ID と気持ちを入れてもらう</li>
       <li>会のあと、管理画面の「開催」で準備・担当をした人の役割を付ける</li>

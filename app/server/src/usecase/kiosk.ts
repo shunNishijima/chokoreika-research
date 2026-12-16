@@ -1,6 +1,6 @@
 // 受付（iPad・ネコ受付）の処理。HTTP（Cookie・ヘッダー・ステータスコード）は知らない。
 import type { KioskDeviceUsecases } from "./kioskDevice.js";
-import { tokyoDate } from "../domain/dates.js";
+import { isValidEventDate, tokyoDate } from "../domain/dates.js";
 import { nextCode } from "../domain/metrics.js";
 import type {
   AttendanceRepository, ClubActivityRepository, EventRecord, EventRepository, OptionRepository, ParticipantAttributes,
@@ -30,6 +30,10 @@ export type RegistrationInput = Partial<ParticipantAttributes> & {
   // 追加した質問への回答（キーは質問ID）
   extra?: Record<string, string>;
 };
+// 会を始めた結果。日付が使えない（ありえない日付・2000年より前・1年より先）ときは作らない
+export type StartEventResult =
+  | { ok: true; created: boolean; event: EventRecord }
+  | { ok: false; error: "invalid-date" };
 export type CheckResult =
   | { status: "unknown"; code: string }
   | { status: "ok" | "already" | "not-checked-in"; participant: ParticipantRecord };
@@ -82,17 +86,19 @@ export function createKioskUsecases(deps: KioskDeps) {
       return events.listByHostSince(club, since);
     },
 
-    // 試用モード: 運営が「老人会」と「会の種類」を入れて今日の会を始める（同じ組み合わせなら同じ会を開く）
-    async startEvent({ club, kind, nextDate }: { club: string; kind: string; nextDate?: string | null }): Promise<{ created: boolean; event: EventRecord }> {
+    // 試用モード: 運営が「老人会」「会の種類」「日付（省略時は東京の今日）」を入れて会を始める（同じ組み合わせなら同じ会を開く）
+    async startEvent({ club, kind, nextDate, date }: { club: string; kind: string; nextDate?: string | null; date?: string | null }): Promise<StartEventResult> {
       const today = tokyoDate(now());
+      const eventDate = date ?? today;
+      if (!isValidEventDate(eventDate, today)) return { ok: false, error: "invalid-date" };
       await options.addClub(club);
-      const found = await events.findByDateHostKind(today, club, kind);
+      const found = await events.findByDateHostKind(eventDate, club, kind);
       if (found) {
         if (nextDate && found.nextDate !== nextDate) await events.setNextDate(found.id, nextDate);
-        return { created: false, event: found };
+        return { ok: true, created: false, event: found };
       }
-      const event = await events.create({ date: today, kind, host: club, nextDate: nextDate ?? null, kioskToken: newToken() });
-      return { created: true, event };
+      const event = await events.create({ date: eventDate, kind, host: club, nextDate: nextDate ?? null, kioskToken: newToken() });
+      return { ok: true, created: true, event };
     },
 
     // 受付画面に出す選択肢と質問
