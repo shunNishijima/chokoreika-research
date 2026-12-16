@@ -30,6 +30,8 @@ export const participants = pgTable("participants", {
   birthYear: integer("birth_year"),
   // 受付の試し打ちなどテスト用の記録。「デモデータを除く」で一緒に除く
   isTest: boolean("is_test").notNull().default(false),
+  // 仮会員ID（SC の名簿の番号 H001 など）。過去の記録の取り込みで付き、同じ番号は同じ人にまとめる。名前ではないので管理画面・CSV に出す
+  externalId: text("external_id").unique(),
   // 過去の記録の取り込みで作ったときだけ付く
   importId: integer("import_id").references(() => imports.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

@@ -41,7 +41,7 @@
   - 先に書くテスト: `app/server/src/domain/importer.test.ts` の「仮会員IDの見出しの別名と全角の英数字」「性別の男・女・不明を読む」「参加者ID → 仮会員ID → 名前 の順で決め、同じ仮会員IDは名前が違っても同じ人、仮会員IDのある行は名前でまとめない」「デモ・テストの人の仮会員IDはエラー」
   - 実装: `app/server/src/domain/importer.ts`
   - 完了条件: `npm test -w server` が通る
-- [ ] **10. DB: participants.external_id**
+- [x] **10. DB: participants.external_id**
   - 先に書くテスト: なし（11・12 のテストで使う）
   - 実装: `app/server/src/db/schema.ts`、`npm run db:generate -w server -- --name participant_external_id`
   - 完了条件: `npm run typecheck`・`npm test -w server` が通る
