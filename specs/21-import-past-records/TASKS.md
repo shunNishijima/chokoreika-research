@@ -37,3 +37,23 @@
   - 先に書くテスト: なし
   - 実装: `app/` で `npm run typecheck`・`npm test`・`npm run build`
   - 完了条件: すべて通る
+- [ ] **9. domain: 仮会員ID と性別の書き方**
+  - 先に書くテスト: `app/server/src/domain/importer.test.ts` の「仮会員IDの見出しの別名と全角の英数字」「性別の男・女・不明を読む」「参加者ID → 仮会員ID → 名前 の順で決め、同じ仮会員IDは名前が違っても同じ人、仮会員IDのある行は名前でまとめない」「デモ・テストの人の仮会員IDはエラー」
+  - 実装: `app/server/src/domain/importer.ts`
+  - 完了条件: `npm test -w server` が通る
+- [ ] **10. DB: participants.external_id**
+  - 先に書くテスト: なし（11・12 のテストで使う）
+  - 実装: `app/server/src/db/schema.ts`、`npm run db:generate -w server -- --name participant_external_id`
+  - 完了条件: `npm run typecheck`・`npm test -w server` が通る
+- [ ] **11. usecase・infra・http: 仮会員IDの保存と、一覧・CSV**
+  - 先に書くテスト: `app/server/src/usecase/adminImport.test.ts` の「仮会員IDで取り込むと保存され、もう一度取り込むと同じ人にまとまる。同意なしでも仮会員IDは残る」、`app/server/src/domain/adminView.test.ts`・`app/server/src/usecase/adminReports.test.ts`（participants.csv の見出し）、`app/server/src/http/import.test.ts` の「仮会員IDのある表をもう一度取り込むと新しい参加者はできない」
+  - 実装: `ports.ts`（`ParticipantDetail.externalId`・`NewImport` の people）、`memory.fake.ts`、`adminImport.ts`（`linkedByExternalId`）、`infra/importRepository.ts`、`domain/adminView.ts`、`usecase/adminReports.ts`
+  - 完了条件: `npm test -w server` が通る
+- [ ] **12. web: ひな形・列の書き方・確認の表示・参加者タブ**
+  - 先に書くテスト: `app/web/test/importFile.test.tsx` の「ひな形は参加者ID の次に仮会員ID」
+  - 実装: `app/web/src/admin/importFile.ts`、`Import.tsx`、`Participants.tsx`
+  - 完了条件: `npm test -w web`・`npm run typecheck`・`npm run build` が通る
+- [ ] **13. 設計ノートと全体の確認**
+  - 先に書くテスト: なし
+  - 実装: `index.html`・`design/index.html` に仮会員IDを書く。`app/` で `npm run typecheck`・`npm test`・`npm run build`
+  - 完了条件: すべて通る
