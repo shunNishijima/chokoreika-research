@@ -101,7 +101,9 @@ export function kioskRoutes({ kiosk, kioskDevice, sessionSecret }: KioskHttpDeps
       nextDate: dateString.nullish(),
     }).safeParse(await readJson(c));
     if (!body.success) return c.json({ error: "invalid" }, 400);
-    const { created, event: ev } = await kiosk.startEvent(body.data);
+    const result = await kiosk.startEvent(body.data);
+    if (!result.ok) return c.json({ error: "invalid" }, 400);
+    const { created, event: ev } = result;
     return c.json({ id: ev.id, date: ev.date, kind: ev.kind, host: ev.host }, created ? 201 : 200);
   });
 

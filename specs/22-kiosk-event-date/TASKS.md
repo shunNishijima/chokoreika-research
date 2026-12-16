@@ -9,7 +9,7 @@
   - 先に書くテスト: `app/server/src/domain/dates.test.ts` の「given 今日・過去・1年先まで / when 会の日付を判定 / then 使える」「given ありえない日付・形の違う文字列 / when 判定 / then 使えない」「given 2000-01-01 より前 / when 判定 / then 使えない」「given 今日から366日後 / when 判定 / then 使えない（365日後は使える）」
   - 実装: `app/server/src/domain/dates.ts` に `isValidEventDate(date, today)`
   - 完了条件: `npm test -w server` が通る
-- [ ] **2. 会を始めるときに日付を受け取る（usecase）**
+- [x] **2. 会を始めるときに日付を受け取る（usecase）**
   - 先に書くテスト: `app/server/src/usecase/kiosk.test.ts` の「given 日付を指定 / when 会を始める / then その日付の会を作り、同じ老人会・活動・日付なら同じ会を開く」「given 使えない日付 / when 会を始める / then 作らずに invalid-date を返す」。既存の「今日の日付で作る」テストは日付なしのまま通す
   - 実装: `app/server/src/usecase/kiosk.ts` の `startEvent` に `date?` を足し、結果を `{ ok: true, created, event } | { ok: false, error: "invalid-date" }` にする
   - 完了条件: `npm test -w server` が通る
