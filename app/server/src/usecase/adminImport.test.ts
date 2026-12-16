@@ -16,8 +16,8 @@ function setup() {
 type Store = ReturnType<typeof createMemoryStore>;
 
 let pid = 100000; // fake の採番（1から）と重ならないよう大きくする
-function addPerson(store: Store, p: { code: string; name?: string | null; isTest?: boolean }) {
-  const row = { id: ++pid, consent: true, name: null, isTest: false, createdAt: new Date("2026-12-01T00:00:00Z"), ...p };
+function addPerson(store: Store, p: { code: string; name?: string | null; isTest?: boolean; externalId?: string | null }) {
+  const row = { id: ++pid, consent: true, name: null, externalId: null, isTest: false, createdAt: new Date("2026-12-01T00:00:00Z"), ...p };
   store.data.participants.push(row);
   return row;
 }
@@ -52,7 +52,7 @@ test("given 正しい表 / when 確認する / then 会・人・出席の数を�
       { date: "2025-04-19", kind: "朝ご飯会", host: "みゆき会", place: "集会所", existing: false, attendances: 1 },
       { date: "2025-05-03", kind: "映画会", host: "", place: "", existing: false, attendances: 1 },
     ],
-    newPeople: 3, linkedById: 0, linkedByName: 0, attendances: 4, duplicates: 1,
+    newPeople: 3, linkedById: 0, linkedByExternalId: 0, linkedByName: 0, attendances: 4, duplicates: 1,
   });
   assert.equal(store.data.events.length, 0);
   assert.equal(store.data.participants.length, 0);
@@ -172,4 +172,38 @@ test("given 取り込みが2回 / when 履歴 / then 新しい順", async () => 
   const b = await imp.importTable(input([["日付"], ["2025/4/6"]], false));
   assert.ok(a.status === "imported" && b.status === "imported");
   assert.deepEqual((await imp.listImports()).map((i) => i.id), [b.imported.id, a.imported.id]);
+});
+
+test("given 仮会員IDのある表 / when 取り込む → もう一度取り込む / then 仮会員IDを保存し（同意なしでも）、2回目は同じ人にまとまる", async () => {
+  const { store, imp } = setup();
+  const table = [
+    ["日付", "仮会員ID", "名前", "記録への同意", "性別"],
+    ["2025/4/5", "H001", "山田 花子", "", "女"],
+    ["2025/4/19", "H001", "山田 はな子", "", ""], // 名前が違っても同じ人
+    ["2025/4/5", "M012", "佐藤 一郎", "いいえ", "男"],
+  ];
+  const first = await imp.importTable(input(table, false));
+  assert.equal(first.status, "imported");
+  if (first.status !== "imported") return;
+  assert.deepEqual({ ...first.imported, id: 0 }, { id: 0, events: 2, participants: 2, attendances: 3, alreadyThere: 0 });
+  const ps = store.data.participants;
+  assert.deepEqual(ps.map((p) => [p.externalId, p.name ?? null, p.gender ?? null, p.consent]), [["H001", "山田 花子", "女性", true], ["M012", null, null, false]]);
+  // 一覧（管理の参加者タブ）にも仮会員IDが出る
+  assert.deepEqual((await store.repos.participants.list({ excludeDemo: false })).map((p) => p.externalId), ["H001", "M012"]);
+
+  const dry = await imp.importTable(input(table, true));
+  assert.equal(dry.status, "checked");
+  if (dry.status !== "checked") return;
+  assert.deepEqual([dry.summary.newPeople, dry.summary.linkedByExternalId, dry.summary.linkedByName], [0, 2, 0]);
+  const again = await imp.importTable(input(table, false));
+  assert.ok(again.status === "imported");
+  assert.deepEqual({ ...again.imported, id: 0 }, { id: 0, events: 0, participants: 0, attendances: 0, alreadyThere: 3 });
+  assert.equal(store.data.participants.length, 2);
+});
+
+test("given テストの印の人が持つ仮会員ID / when 確認する / then 直すところになる", async () => {
+  const { store, imp } = setup();
+  addPerson(store, { code: "0001", externalId: "H001", isTest: true });
+  const r = await imp.importTable(input([["日付", "仮会員ID"], ["2025/4/5", "H001"]], true));
+  assert.equal(r.status, "has-errors");
 });

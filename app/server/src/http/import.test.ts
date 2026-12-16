@@ -117,3 +117,21 @@ test("given 取り込んだ人が後で受付に来た / when 取り込みを取
   assert.equal((await req("/api/admin/participants")).body.length, 1);
   assert.equal((await req("/api/admin/events")).body.length, 1);
 });
+
+test("given 仮会員IDのある表 / when 同じ表をもう一度取り込む / then 新しい参加者はできず、参加者一覧と CSV に仮会員IDが出る", async () => {
+  const t = [["日付", "仮会員ID", "名前", "性別"], ["2025/6/1", "S170", "大川 一", "男"], ["2025/6/8", "S170", "大川 はじめ", "不明"], ["2025/6/1", "S171", "", ""]];
+  const r = await req("/api/admin/import", "POST", { table: t, dryRun: false });
+  assert.equal(r.status, 201);
+  assert.equal(r.body.imported.participants, 2);
+  const again = await req("/api/admin/import", "POST", { table: t, dryRun: false });
+  assert.equal(again.status, 201);
+  assert.equal(again.body.linkedByExternalId, 2);
+  assert.deepEqual([again.body.imported.participants, again.body.imported.attendances, again.body.imported.alreadyThere], [0, 0, 3]);
+  const list = (await req("/api/admin/participants")).body.filter((p: any) => p.externalId);
+  assert.deepEqual(list.map((p: any) => [p.externalId, p.gender]), [["S170", "男性"], ["S171", null]]);
+  assert.ok(list.every((p: any) => !("name" in p)));
+  const csv = await (await app().request("/api/admin/export/participants.csv", { headers: admin })).text();
+  assert.ok(csv.includes(",S170,"));
+  for (const imp of (await req("/api/admin/imports")).body) await req(`/api/admin/imports/${imp.id}`, "DELETE");
+  assert.equal((await req("/api/admin/participants")).body.filter((p: any) => p.externalId).length, 0);
+});
