@@ -29,7 +29,7 @@
   - 先に書くテスト: なし（表示とイベントだけ。ロジックは 5 でテスト済み）
   - 実装: `app/web/src/admin/Import.tsx`、`app/web/src/admin/Admin.tsx`
   - 完了条件: `npm run typecheck`・`npm run build` が通り、受付の画面のチャンクに `read-excel-file` が入らない
-- [ ] **7. 設計ノート・使い方**
+- [x] **7. 設計ノート・使い方**
   - 先に書くテスト: なし
   - 実装: `index.html`（管理画面のタブ・データ設計・使い方のタブ）、`design/index.html`（管理 API）
   - 完了条件: 取り込みのタブ・`imports` 表・API が書かれている
