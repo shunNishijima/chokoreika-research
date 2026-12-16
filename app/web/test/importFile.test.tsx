@@ -78,3 +78,9 @@ test("given 取り込みの API が 400 で返した本文 / when 結果にす�
   assert.equal(importSummaryFromError("Internal Server Error"), null);
   assert.equal(importSummaryFromError('{"x":1}'), null);
 });
+
+test("given ひな形 / when 見出しを見る / then 参加者ID の次に仮会員ID があり、列の書き方にも載る", () => {
+  const heads = parseCsv(templateCsv().slice(1))[0];
+  assert.equal(heads[heads.indexOf("参加者ID") + 1], "仮会員ID");
+  assert.ok(IMPORT_COLUMNS.some(([h, n]) => h === "仮会員ID" && n.includes("同じ人")));
+});
