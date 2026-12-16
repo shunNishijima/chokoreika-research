@@ -8,6 +8,7 @@ import { CardIcon, CheckIcon, SparkIcon, SpeakerIcon } from "./icons";
 import { QrScanner } from "./QrScanner";
 import { CardPreview } from "./CardPreview";
 import { MoodPicker } from "./Mood";
+import { START_STEPS, dateKind, stepNumber, tokyoToday, type StartStep } from "./startEvent";
 
 // 質問は管理画面の「アンケート」で追加・編集した内容をサーバーから受け取る
 export type SurveyQuestion = { id: number; key: string; title: string; hint: string; type: "single" | "text"; options: string[]; optional: boolean; builtin: boolean };
@@ -74,7 +75,7 @@ export function Kiosk() {
   if (eventId) return <EventKiosk eventId={eventId} token={token} onLeave={leave} />;
   if (clubs.isLoading || mode.isLoading) return <Center><p className="text-3xl">準備しています…</p></Center>;
   if (clubs.data === null) return <DeviceSetup onDone={() => clubs.refetch()} />;
-  // 試用モード: 運営がその場で「老人会」と「会の種類」を入れて始める
+  // 試用モード: 運営がその場で「老人会」「会の種類」「いつの会か」を入れて始める
   if (mode.data?.open) return <StartEvent clubs={clubs.data ?? []} onOpen={open} />;
   if (!club) return <ClubPicker clubs={clubs.data ?? []} onPick={setClub} />;
   return <EventPicker club={club} onBack={() => setClub(null)} onOpen={open} />;
@@ -113,11 +114,11 @@ export function DeviceSetup({ onDone }: { onDone: () => void }) {
   );
 }
 
-// ---------- 運営: 老人会と会の種類を入れて始める（試用モード） ----------
+// ---------- 運営: 老人会・会の種類・いつの会かを入れて始める（試用モード） ----------
 const KINDS = ["朝ご飯会", "映画会", "ご飯会", "その他"];
 
 export function StartEvent({ clubs, onOpen }: { clubs: string[]; onOpen: (id: number) => void }) {
-  const [step, setStep] = useState<"club" | "typing" | "kind" | "typingKind" | "next">("club");
+  const [step, setStep] = useState<StartStep>("club");
   const [club, setClub] = useState("");
   const [typed, setTyped] = useState("");
   const [kind, setKind] = useState("");
@@ -138,28 +139,33 @@ export function StartEvent({ clubs, onOpen }: { clubs: string[]; onOpen: (id: nu
       await api("/api/kiosk/activities", { method: "POST", body: JSON.stringify({ club, name }) });
       await qc.invalidateQueries({ queryKey: ["kiosk-activities", club] });
       setKind(name);
-      setStep("next");
+      setOtherDay(false);
+      setDate("");
+      setStep("date");
     } catch {
       setMsg("活動名を保存できませんでした。もう一度押してください。");
     } finally { setBusy(false); }
   };
-  const [next, setNext] = useState("");
+  // 会の日付: 「今日」はすぐ始める。「別の日」は日付を選んでから始める
+  const today = tokyoToday();
+  const [otherDay, setOtherDay] = useState(false);
+  const [date, setDate] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
-  const start = async (nextDate: string | null) => {
+  const start = async (date: string) => {
     setBusy(true);
     setMsg("");
     try {
-      const ev = await api<{ id: number }>("/api/kiosk/events", { method: "POST", body: JSON.stringify({ club, kind, nextDate }) });
+      const ev = await api<{ id: number }>("/api/kiosk/events", { method: "POST", body: JSON.stringify({ club, kind, date }) });
       onOpen(ev.id);
     } catch {
       setMsg("うまく始められませんでした。もう一度押してください。");
       setBusy(false);
     }
   };
-  const Head = ({ n, title }: { n: number; title: string }) => (
+  const Head = ({ title }: { title: string }) => (
     <>
-      <p className="text-2xl text-ink-soft mt-4">運営の方へ　{n} / 3</p>
+      <p className="text-2xl text-ink-soft mt-4">運営の方へ　{stepNumber(step)} / {START_STEPS}</p>
       <h1 className="text-5xl font-bold mb-8">{title}</h1>
     </>
   );
@@ -167,7 +173,7 @@ export function StartEvent({ clubs, onOpen }: { clubs: string[]; onOpen: (id: nu
     <main className="min-h-full p-8 screen-in max-w-5xl mx-auto flex flex-col" key={step}>
       {step === "club" && (
         <>
-          <Head n={1} title="どの老人会の会ですか？" />
+          <Head title="どの老人会の会ですか？" />
           <div className="grid gap-5 md:grid-cols-2">
             {clubs.map((c) => (
               <button key={c} onClick={() => { setClub(c); setStep("kind"); }} className="rounded-3xl bg-card border-4 border-navy min-h-32 text-4xl font-bold shadow-md active:scale-[.98] transition">{c}</button>
@@ -178,7 +184,7 @@ export function StartEvent({ clubs, onOpen }: { clubs: string[]; onOpen: (id: nu
       )}
       {step === "typing" && (
         <>
-          <Head n={1} title="老人会の名前を入れてください" />
+          <Head title="老人会の名前を入れてください" />
           <input value={typed} onChange={(e) => setTyped(e.target.value)} maxLength={40} autoFocus aria-label="老人会の名前" placeholder="例: みゆき会"
             className="w-full text-5xl rounded-2xl border-4 border-navy bg-card px-6 py-6" />
           <button onClick={() => { setClub(typed.trim()); setStep("kind"); }} disabled={!typed.trim()} className="mt-6 rounded-2xl bg-navy text-white text-4xl font-bold min-h-28 disabled:opacity-40">次へ</button>
@@ -187,10 +193,10 @@ export function StartEvent({ clubs, onOpen }: { clubs: string[]; onOpen: (id: nu
       )}
       {step === "kind" && (
         <>
-          <Head n={2} title={`${club}の、何の会ですか？`} />
+          <Head title={`${club}の、何の会ですか？`} />
           <div className="grid gap-5 grid-cols-2">
             {activityNames.map((k) => (
-              <button key={k} onClick={() => { setKind(k); setStep("next"); }} className="rounded-3xl bg-card border-4 border-navy min-h-36 text-5xl font-bold shadow-md active:scale-[.98] transition">{k}</button>
+              <button key={k} onClick={() => { setKind(k); setOtherDay(false); setDate(""); setMsg(""); setStep("date"); }} className="rounded-3xl bg-card border-4 border-navy min-h-36 text-5xl font-bold shadow-md active:scale-[.98] transition">{k}</button>
             ))}
             <button onClick={() => { setTypedKind(""); setMsg(""); setStep("typingKind"); }} className="rounded-3xl bg-card border-4 border-dashed border-line min-h-36 text-3xl font-bold active:scale-[.98] transition">＋ 活動名を入れる</button>
           </div>
@@ -200,7 +206,7 @@ export function StartEvent({ clubs, onOpen }: { clubs: string[]; onOpen: (id: nu
       )}
       {step === "typingKind" && (
         <>
-          <Head n={2} title="活動名を入れてください" />
+          <Head title="活動名を入れてください" />
           <input value={typedKind} onChange={(e) => setTypedKind(e.target.value)} maxLength={40} autoFocus aria-label="活動名" placeholder="例: 体操教室"
             className="w-full text-5xl rounded-2xl border-4 border-navy bg-card px-6 py-6" />
           <button onClick={addActivity} disabled={!typedKind.trim() || busy} className="mt-6 rounded-2xl bg-navy text-white text-4xl font-bold min-h-28 disabled:opacity-40">次へ</button>
@@ -208,18 +214,26 @@ export function StartEvent({ clubs, onOpen }: { clubs: string[]; onOpen: (id: nu
           <div className="mt-auto pt-10"><BigBack onClick={() => setStep("kind")} disabled={busy} /></div>
         </>
       )}
-      {step === "next" && (
+      {step === "date" && (
         <>
-          <Head n={3} title="次回はいつですか？" />
-          <p className="text-2xl text-ink-soft mb-6">参加カードに書く日付です。決まっていなければ「まだ決まっていない」を押してください。</p>
-          <input type="date" value={next} onChange={(e) => setNext(e.target.value)} aria-label="次回の日付" className="w-full max-w-xl text-4xl rounded-2xl border-4 border-navy bg-card px-6 py-5" />
-          <div className="grid gap-5 md:grid-cols-2 mt-8">
-            <button onClick={() => start(next || null)} disabled={!next || busy} className="rounded-2xl bg-navy text-white text-3xl font-bold min-h-28 disabled:opacity-40">この日付で受付を始める</button>
-            <button onClick={() => start(null)} disabled={busy} className="rounded-2xl border-4 border-line bg-card text-3xl font-bold min-h-28">まだ決まっていない</button>
+          <Head title="いつの会ですか？" />
+          <p className="text-2xl text-ink-soft mb-6">押すと受付が始まります。前の会やこれからの会の受付を入れるときは「別の日」を押してください。</p>
+          <div className="grid gap-5 grid-cols-2">
+            <button onClick={() => start(today)} disabled={busy} className="rounded-3xl bg-navy text-white min-h-36 text-5xl font-bold shadow-md active:scale-[.98] transition disabled:opacity-40">
+              今日<span className="block text-3xl font-normal mt-2">{jpDate(today)}</span>
+            </button>
+            <button onClick={() => setOtherDay(true)} disabled={busy} aria-pressed={otherDay} className={`rounded-3xl border-4 border-navy min-h-36 text-5xl font-bold shadow-md active:scale-[.98] transition disabled:opacity-40 ${otherDay ? "bg-sun-soft" : "bg-card"}`}>別の日</button>
           </div>
+          {otherDay && (
+            <div className="mt-8">
+              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="会の日付" className="w-full max-w-xl text-4xl rounded-2xl border-4 border-navy bg-card px-6 py-5" />
+              {date && <p className="text-4xl font-bold mt-5">{jpDate(date)}{dateKind(date, today)}</p>}
+              <button onClick={() => start(date)} disabled={!date || busy} className="mt-6 w-full rounded-2xl bg-navy text-white text-4xl font-bold min-h-28 disabled:opacity-40">この日付で受付を始める</button>
+            </div>
+          )}
           {msg && <p role="alert" className="mt-5 text-2xl font-bold text-alert">{msg}</p>}
           <div className="mt-auto pt-10 flex items-center gap-6">
-            <BigBack onClick={() => setStep("kind")} />
+            <BigBack onClick={() => setStep("kind")} disabled={busy} />
             <span className="text-2xl text-ink-soft">{club}・{kind}</span>
           </div>
         </>

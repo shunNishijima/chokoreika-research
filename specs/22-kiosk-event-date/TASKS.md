@@ -21,7 +21,7 @@
   - 先に書くテスト: `app/web/test/startEvent.test.tsx` の「given 今日と日付 / when 日付の区分 / then 過去の会・これからの会・今日」「given 日本時間の夜中 / when 今日の日付 / then 東京の日付」「given 手順 / when 番号 / then 老人会1・活動2・日付3、全体は3」
   - 実装: `app/web/src/kiosk/startEvent.ts`
   - 完了条件: `npm test -w web` が通る
-- [ ] **5. 受付の「いつの会ですか？」画面（web）**
+- [x] **5. 受付の「いつの会ですか？」画面（web）**
   - 先に書くテスト: `app/web/test/startEvent.test.tsx` の「given 活動を選んだ / when 今日 / then 今日の日付で会を始め、次回の日付の画面は出ない」「given 別の日 / when 日付を選んで始める / then その日付を（過去の会）付きで出し、その日付で会を始める」「given 始められない / when 今日 / then エラーを出す」「given 日付の画面 / when 戻る / then 活動の画面」。既存の `activities.test.tsx` は通ったままにする
   - 実装: `app/web/src/kiosk/Kiosk.tsx` の `StartEvent` の手順を `club → kind → date` にし、「次回はいつですか？」を消す
   - 完了条件: `npm test -w web`・`npm run typecheck` が通る
