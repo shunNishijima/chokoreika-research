@@ -5,7 +5,7 @@
 - 1タスク = Red → Green → Refactor 1周で終わる大きさにする。
 - 終わったらチェックを付けてコミットする。
 
-- [ ] **1. 会の日付を判定する（domain）**
+- [x] **1. 会の日付を判定する（domain）**
   - 先に書くテスト: `app/server/src/domain/dates.test.ts` の「given 今日・過去・1年先まで / when 会の日付を判定 / then 使える」「given ありえない日付・形の違う文字列 / when 判定 / then 使えない」「given 2000-01-01 より前 / when 判定 / then 使えない」「given 今日から366日後 / when 判定 / then 使えない（365日後は使える）」
   - 実装: `app/server/src/domain/dates.ts` に `isValidEventDate(date, today)`
   - 完了条件: `npm test -w server` が通る
