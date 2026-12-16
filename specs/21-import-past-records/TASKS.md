@@ -53,7 +53,7 @@
   - 先に書くテスト: `app/web/test/importFile.test.tsx` の「ひな形は参加者ID の次に仮会員ID」
   - 実装: `app/web/src/admin/importFile.ts`、`Import.tsx`、`Participants.tsx`
   - 完了条件: `npm test -w web`・`npm run typecheck`・`npm run build` が通る
-- [ ] **13. 設計ノートと全体の確認**
+- [x] **13. 設計ノートと全体の確認**
   - 先に書くテスト: なし
   - 実装: `index.html`・`design/index.html` に仮会員IDを書く。`app/` で `npm run typecheck`・`npm test`・`npm run build`
   - 完了条件: すべて通る
