@@ -9,7 +9,7 @@
   - 先に書くテスト: `app/server/src/domain/importer.test.ts` の「いろいろな日付の書き方を YYYY-MM-DD にする」「見出しの別名と知らない列」「おかしな値は行番号つきで理由を返す」「同じ名前の行・IDの行・名前なしの行を同じ人と同じ会にまとめる」「ない参加者ID・同じ名前が既存に2人はエラーで、メッセージに名前を入れない」「同意「いいえ」の行がある人は同意なし」
   - 実装: `app/server/src/domain/importer.ts`
   - 完了条件: `npm test -w server` が通る
-- [ ] **2. DB: imports 表と import_id**
+- [x] **2. DB: imports 表と import_id**
   - 先に書くテスト: なし（3・4 のテストで使う）
   - 実装: `app/server/src/db/schema.ts`、`npm run db:generate -w server` で `drizzle/0006_*.sql` と `meta/`
   - 完了条件: `npm run typecheck`・`npm test -w server` が通る
