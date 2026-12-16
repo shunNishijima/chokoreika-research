@@ -13,7 +13,7 @@
   - 先に書くテスト: `app/server/src/usecase/kiosk.test.ts` の「given 日付を指定 / when 会を始める / then その日付の会を作り、同じ老人会・活動・日付なら同じ会を開く」「given 使えない日付 / when 会を始める / then 作らずに invalid-date を返す」。既存の「今日の日付で作る」テストは日付なしのまま通す
   - 実装: `app/server/src/usecase/kiosk.ts` の `startEvent` に `date?` を足し、結果を `{ ok: true, created, event } | { ok: false, error: "invalid-date" }` にする
   - 完了条件: `npm test -w server` が通る
-- [ ] **3. API で日付を受け取る（http）**
+- [x] **3. API で日付を受け取る（http）**
   - 先に書くテスト: `app/server/src/http/eventDate.test.ts` の「given 試用モード / when 日付を指定して会を始める / then その日付の会ができ、同じ日付なら同じ会、受付の記録はその会に入る」「given ありえない日付・2000年より前・1年より先・形の違う日付 / when 会を始める / then 400」「given 日付なし / when 会を始める / then 今日（日本時間）の会」
   - 実装: `app/server/src/http/kiosk.ts` の `POST /events` の zod に `date: dateString.optional()` を足し、usecase の結果が invalid-date なら 400
   - 完了条件: `npm test -w server` が通る（`neko.test.ts`・`architecture.test.ts` を含む）

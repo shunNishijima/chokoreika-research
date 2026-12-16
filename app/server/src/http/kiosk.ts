@@ -91,7 +91,7 @@ export function kioskRoutes({ kiosk, kioskDevice, sessionSecret }: KioskHttpDeps
     return c.json(await kiosk.recentEvents(c.req.query("club") ?? ""));
   });
 
-  // 試用モード: 運営が「老人会」と「会の種類」を入れて今日の会を始める（同じ組み合わせなら同じ会を開く）
+  // 試用モード: 運営が「老人会」「会の種類」「日付（省略時は今日）」を入れて会を始める（同じ組み合わせなら同じ会を開く）
   r.post("/events", async (c) => {
     if (!kioskDevice.isTrialMode()) return c.json({ error: "unauthorized" }, 401);
     const body = z.object({
@@ -99,6 +99,8 @@ export function kioskRoutes({ kiosk, kioskDevice, sessionSecret }: KioskHttpDeps
       // ネコ受付では会の種類を自由に入力できる
       kind: z.string().trim().min(1).max(40),
       nextDate: dateString.nullish(),
+      // 会の日付（YYYY-MM-DD）。省略時は東京の今日。範囲とありえない日付は usecase（domain）で確かめる
+      date: dateString.optional(),
     }).safeParse(await readJson(c));
     if (!body.success) return c.json({ error: "invalid" }, 400);
     const result = await kiosk.startEvent(body.data);
