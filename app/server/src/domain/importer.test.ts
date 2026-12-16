@@ -70,7 +70,7 @@ test("given 同じ名前の行・IDの行・名前なしの行 / when 取り込�
   assert.equal(plan.newPeople.length, 3); // 山田さん＋名前なし2人
   assert.deepEqual(plan.newPeople[0].attrs.town, "豊中市");
   assert.equal(plan.newPeople[0].attrs.ageGroup, "75〜84歳");
-  assert.deepEqual(plan.linked, { byId: 1, byName: 1 });
+  assert.deepEqual(plan.linked, { byId: 1, byExternalId: 0, byName: 1 });
   assert.equal(plan.attendances.length, 6);
   assert.equal(plan.duplicates, 1);
 });
@@ -88,4 +88,50 @@ test("given 同意「いいえ」の行がある人 / when 取り込み先を決
   const plan = planImport(rows, { events: [], participants: [] });
   assert.equal(plan.newPeople[0].consent, false);
   assert.equal(plan.newPeople[0].firstDate, "2025-04-05");
+});
+
+test("given 仮会員IDの見出しの別名と全角の英数字 / when 読む / then 前後の空白を除いて半角にし、40文字を超えるとエラー", () => {
+  for (const h of ["仮会員ID", "仮ID", "会員ID", "会員番号", "名簿ID"]) {
+    assert.deepEqual(rowsFromTable([["日付", h], ["2025/4/5", "H001"]]).rows, [{ date: "2025/4/5", externalId: "H001" }], h);
+  }
+  const { rows, errors } = cleanRows([{ date: "2025/4/5", externalId: " Ｈ００１ " }, { date: "2025/4/5", externalId: "x".repeat(41) }], TODAY);
+  assert.equal(rows[0].externalId, "H001");
+  assert.deepEqual(errors.map((e) => e.line), [3]);
+});
+
+test("given 性別の男・女・不明・性別不明 / when 検査する / then 男性・女性・空欄として読み、エラーにしない", () => {
+  const { rows, errors } = cleanRows([
+    { date: "2025/4/5", gender: "男" }, { date: "2025/4/5", gender: "女" }, { date: "2025/4/5", gender: "不明" }, { date: "2025/4/5", gender: "性別不明" }, { date: "2025/4/5", gender: "女性" },
+  ], TODAY);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(rows.map((r) => r.attrs.gender), ["男性", "女性", null, null, "女性"]);
+});
+
+test("given 参加者ID・仮会員ID・名前の行 / when 取り込み先を決める / then 参加者ID → 仮会員ID → 名前 の順で決め、同じ仮会員IDは名前が違っても同じ人", () => {
+  const { rows } = cleanRows([
+    { date: "2025/4/5", code: "12", externalId: "H001", name: "佐藤 一郎" }, // 参加者IDが先
+    { date: "2025/4/5", externalId: "M012", name: "佐藤 一郎" }, // 既存の仮会員ID。名前ではまとめない
+    { date: "2025/4/5", externalId: "S170", name: "山田 花子", gender: "女" }, // 新しい仮会員ID
+    { date: "2025/4/19", externalId: "S170", name: "山田 はな", town: "豊中市", consent: "いいえ" }, // 名前が違っても同じ人
+    { date: "2025/4/19", externalId: "S171", name: "佐藤 一郎" }, // 既存の人と同じ名前でも、仮会員IDがあれば新しい人
+    { date: "2025/4/19", name: "佐藤 一郎" }, // 仮会員IDがなければ名前で
+  ], TODAY);
+  const plan = planImport(rows, {
+    events: [],
+    participants: [{ id: 100, code: "0012", name: null, externalId: null }, { id: 101, code: "0013", name: "佐藤一郎", externalId: "M012" }],
+  });
+  assert.deepEqual(plan.errors, []);
+  assert.deepEqual(plan.linked, { byId: 1, byExternalId: 1, byName: 1 });
+  assert.deepEqual(plan.newPeople.map((p) => [p.externalId, p.name, p.consent, p.attrs.gender, p.attrs.town, p.firstDate]), [
+    ["S170", "山田 花子", false, "女性", "豊中市", "2025-04-05"],
+    ["S171", "佐藤 一郎", true, null, null, "2025-04-19"],
+  ]);
+  assert.deepEqual(plan.attendances.map((a) => ("id" in a.person ? a.person.id : `new${a.person.newIndex}`)), [100, 101, "new0", "new0", "new1", 101]);
+});
+
+test("given デモ・テストの人が持っている仮会員ID / when 取り込み先を決める / then エラー", () => {
+  const { rows } = cleanRows([{ date: "2025/4/5", externalId: "H001" }], TODAY);
+  const plan = planImport(rows, { events: [], participants: [], reservedExternalIds: ["H001"] });
+  assert.deepEqual(plan.errors.map((e) => e.line), [2]);
+  assert.match(plan.errors[0].message, /仮会員ID H001/);
 });
