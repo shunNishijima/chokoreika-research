@@ -53,7 +53,8 @@ export type ParticipantAttributes = {
 };
 export type ParticipantRecord = { id: number; code: string; name: string | null };
 // 参加者の全列（管理で使う）。名前を含むので、管理 API に出すときは domain/adminView.ts の toAdminParticipant を通す
-export type ParticipantDetail = ParticipantRecord & Omit<ParticipantAttributes, "name"> & { consent: boolean; isTest: boolean; createdAt: Date };
+// externalId は仮会員ID（SC の名簿の番号。過去の記録の取り込みで付く）
+export type ParticipantDetail = ParticipantRecord & Omit<ParticipantAttributes, "name"> & { externalId: string | null; consent: boolean; isTest: boolean; createdAt: Date };
 
 export type AttendanceRecord = {
   id: number;
@@ -90,6 +91,21 @@ export type NewDemo = {
   people: Partial<ParticipantAttributes>[];
   attendances: { event: number; person: number; role: string; moodBefore: number | null; moodAfter: number | null; checkedOutAt: Date }[];
 };
+
+// 過去の記録（Excel・CSV）の取り込み。会・参加者は、既にあるものは ID、この取り込みで作るものは events・people の添字で指す
+export type ImportRef = { id: number } | { newIndex: number };
+export type NewImport = {
+  fileName: string;
+  // 取り込んだ管理者のメール
+  admin: string;
+  // 作る会・参加者・出席（作成日時・受付時刻は usecase が決める）
+  events: (NewEvent & { createdAt: Date })[];
+  // 同意しない人は attributes を空にする（仮会員IDは個人情報ではないので残す）
+  people: { externalId: string | null; consent: boolean; attributes: Partial<ParticipantAttributes>; createdAt: Date }[];
+  attendances: { event: ImportRef; person: ImportRef; role: string; moodBefore: number | null; moodAfter: number | null; checkedInAt: Date }[];
+};
+// 取り込みの履歴。events・participants・attendances はその取り込みで作った数
+export type ImportRecord = { id: number; fileName: string; admin: string; events: number; participants: number; attendances: number; createdAt: Date };
 
 export interface SettingRepository {
   get(key: string): Promise<string | null>;
@@ -189,6 +205,16 @@ export interface DemoRepository {
   insert(demo: NewDemo, makeCode: (maxCode: string | null) => string): Promise<void>;
   // 1つのトランザクションで、デモ会場の会（出席ごと）と、名前がデモの目印で始まる参加者（出席・回答ごと）を消す
   remove(): Promise<void>;
+}
+
+export interface ImportRepository {
+  // 1つのトランザクションで、履歴・会・参加者・出席を保存し、作った記録に履歴の ID を付ける。
+  // 参加者の ID は今の最大の ID から makeCode で順に振る。既にある出席（同じ会・同じ人）は入れず、その数を alreadyThere で返す
+  save(input: NewImport, makeCode: (maxCode: string | null) => string): Promise<ImportRecord & { alreadyThere: number }>;
+  // 新しい順（ID の降順）で返す
+  list(): Promise<ImportRecord[]>;
+  // 1つのトランザクションで、その取り込みの出席を消し、その取り込みで作った会・参加者のうち出席が残っていないものを消し、履歴を消す。ない ID は false
+  undo(id: number): Promise<boolean>;
 }
 
 // 合言葉のハッシュ（実装は infra/crypto.ts の scrypt）

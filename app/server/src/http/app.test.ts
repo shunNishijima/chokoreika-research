@@ -153,7 +153,7 @@ test("given 出席者に役割と気持ち / when ダッシュボード / then �
 
 test("given 管理者 / when 参加者CSV / then 名前は含めない（集計用）", async () => {
   const text = (await (await app().request("/api/admin/export/participants.csv", { headers: admin })).text()).replace(/^﻿/, "");
-  assert.ok(text.startsWith("code,consent,"));
+  assert.ok(text.startsWith("code,externalId,consent,"));
   assert.ok(!text.split("\n")[0].includes("name"));
 });
 

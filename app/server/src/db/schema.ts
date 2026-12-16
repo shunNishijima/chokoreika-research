@@ -1,5 +1,18 @@
 import { pgTable, serial, text, boolean, date, timestamp, integer, smallint, uniqueIndex } from "drizzle-orm/pg-core";
 
+// 過去の記録（Excel・CSV）を取り込んだ履歴。取り込んだ記録には importId が付き、取り込みごとに取り消せる
+export const imports = pgTable("imports", {
+  id: serial("id").primaryKey(),
+  fileName: text("file_name").notNull().default(""),
+  // 取り込んだ管理者のメール（試用モードは「認証なし」）
+  admin: text("admin").notNull().default(""),
+  // この取り込みで作った会・参加者・出席の数
+  events: integer("events").notNull().default(0),
+  participants: integer("participants").notNull().default(0),
+  attendances: integer("attendances").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const participants = pgTable("participants", {
   id: serial("id").primaryKey(),
   code: text("code").notNull().unique(),
@@ -17,6 +30,10 @@ export const participants = pgTable("participants", {
   birthYear: integer("birth_year"),
   // 受付の試し打ちなどテスト用の記録。「デモデータを除く」で一緒に除く
   isTest: boolean("is_test").notNull().default(false),
+  // 仮会員ID（SC の名簿の番号 H001 など）。過去の記録の取り込みで付き、同じ番号は同じ人にまとめる。名前ではないので管理画面・CSV に出す
+  externalId: text("external_id").unique(),
+  // 過去の記録の取り込みで作ったときだけ付く
+  importId: integer("import_id").references(() => imports.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -29,6 +46,8 @@ export const events = pgTable("events", {
   nextDate: date("next_date", { mode: "string" }),
   kioskToken: text("kiosk_token").notNull().unique(),
   isTest: boolean("is_test").notNull().default(false),
+  // 過去の記録の取り込みで作ったときだけ付く
+  importId: integer("import_id").references(() => imports.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -44,6 +63,8 @@ export const attendances = pgTable(
     // 今の気持ち（1=しんどい〜5=すごくいい）。来たときと帰るとき
     moodBefore: smallint("mood_before"),
     moodAfter: smallint("mood_after"),
+    // 過去の記録の取り込みで入れたときだけ付く
+    importId: integer("import_id").references(() => imports.id, { onDelete: "set null" }),
   },
   (t) => [uniqueIndex("attendances_event_participant").on(t.eventId, t.participantId)],
 );
