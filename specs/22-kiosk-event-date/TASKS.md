@@ -33,7 +33,7 @@
   - 先に書くテスト: なし
   - 実装: `app/` で `npm run typecheck`・`npm test`・`npm run build`
   - 完了条件: すべて通り、PR の `check` が通る
-- [ ] **8. 年・月・日の文字から会の日付を作る（web の純粋関数）**
+- [x] **8. 年・月・日の文字から会の日付を作る（web の純粋関数）**
   - 先に書くテスト: `app/web/test/startEvent.test.tsx` の「given 全角・半角の数字 / when 数字だけにする / then 半角の数字だけが残り、桁数で切る」「given 年・月・日 / when 日付を作る / then YYYY-MM-DD」「given 月か日が空 / when 日付を作る / then まだ（incomplete）」「given 2月30日・13月・0日 / when 日付を作る / then その日付はない（not-a-date）」「given 2000年より前・366日後 / when 日付を作る / then 範囲外（out-of-range）。365日後は使える」「given エラーの種類 / when 知らせる言葉 / then その日付はありません・選べるのは…」
   - 実装: `app/web/src/kiosk/startEvent.ts` に `digitsOnly`・`typedEventDate`・`typedDateMessage`（範囲の決まりはサーバーの `isValidEventDate` と同じ）
   - 完了条件: `npm test -w web` が通る

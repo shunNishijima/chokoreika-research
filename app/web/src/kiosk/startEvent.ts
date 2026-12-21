@@ -29,3 +29,40 @@ export function dateKind(date: string, today: string): "（過去の会）" | "�
   if (date > today) return "（これからの会）";
   return "（今日）";
 }
+
+// ---------- 「別の日」: 年・月・日を数字で入れる ----------
+
+// 全角の数字を半角にし、数字以外を除いて max 桁で切る（入力欄の値をそろえる）
+export function digitsOnly(s: string, max: number): string {
+  return s.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/\D/g, "").slice(0, max);
+}
+
+export type TypedDateError = "incomplete" | "not-a-date" | "out-of-range";
+export type TypedDate = { ok: true; date: string } | { ok: false; error: TypedDateError };
+
+// 受付で選べる会の日付の範囲（サーバーの domain/dates.ts の isValidEventDate と同じ決まり）:
+// 2000-01-01 から、今日の365日後まで
+const MIN_EVENT_DATE = "2000-01-01";
+const MAX_DAYS_AHEAD = 365;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const pad = (n: number, w: number) => String(n).padStart(w, "0");
+
+// 年・月・日の文字（全角可）から YYYY-MM-DD を作る。today は東京の今日の YYYY-MM-DD
+export function typedEventDate(year: string, month: string, day: string, today: string): TypedDate {
+  const [y, m, d] = [digitsOnly(year, 4), digitsOnly(month, 2), digitsOnly(day, 2)];
+  if (y.length !== 4 || !m || !d) return { ok: false, error: "incomplete" };
+  const [yn, mn, dn] = [Number(y), Number(m), Number(d)];
+  const t = new Date(Date.UTC(yn, mn - 1, dn));
+  if (mn < 1 || mn > 12 || t.getUTCFullYear() !== yn || t.getUTCMonth() !== mn - 1 || t.getUTCDate() !== dn) return { ok: false, error: "not-a-date" };
+  const date = `${pad(yn, 4)}-${pad(mn, 2)}-${pad(dn, 2)}`;
+  const [ty, tm, td] = today.split("-").map(Number);
+  if (date < MIN_EVENT_DATE || t.getTime() > Date.UTC(ty, tm - 1, td) + MAX_DAYS_AHEAD * DAY_MS) return { ok: false, error: "out-of-range" };
+  return { ok: true, date };
+}
+
+// 入力が使えないときに画面に出す言葉（入れ途中は何も出さない）
+export function typedDateMessage(error: TypedDateError): string {
+  if (error === "not-a-date") return "その日付はありません";
+  if (error === "out-of-range") return "選べるのは2000年1月1日から1年先までです";
+  return "";
+}
