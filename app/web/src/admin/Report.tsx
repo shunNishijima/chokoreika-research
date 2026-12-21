@@ -75,9 +75,10 @@ export function Report() {
       <style>{`@page { size: A4 portrait; margin: 12mm; } @media print { .report-page { box-shadow: none !important; border: 0 !important; margin: 0 !important; padding: 0 !important; } .report-break { break-before: page; } }`}</style>
       <div className="no-print flex flex-wrap items-center gap-3 mb-6">
         <h1 className="text-2xl font-bold mr-2">報告書</h1>
-        <div className="flex rounded-xl border-2 border-line bg-card p-1">
+        {/* スマホ（768px 未満）は文字を少し小さくし、ボタンの中では折り返さない */}
+        <div className="flex rounded-xl border-2 border-line bg-card p-1 max-md:flex-wrap">
           {ranges().map((x) => (
-            <button key={x.key} onClick={() => setRange(x.key)} aria-pressed={range === x.key} className={`px-3 py-1.5 rounded-lg font-bold ${range === x.key ? "bg-navy text-white" : ""}`}>{x.label}</button>
+            <button key={x.key} onClick={() => setRange(x.key)} aria-pressed={range === x.key} className={`px-3 py-1.5 rounded-lg font-bold max-md:px-2 max-md:text-sm max-md:whitespace-nowrap ${range === x.key ? "bg-navy text-white" : ""}`}>{x.label}</button>
           ))}
         </div>
         <label className="flex items-center gap-2 font-bold">SC

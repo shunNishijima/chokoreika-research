@@ -14,7 +14,7 @@
   - 先に書くテスト: なし（class だけの変更）
   - 実装: `app/web/src/kiosk/Kiosk.tsx` の `StartEvent`（全部の手順で `compact`、老人会・活動のボタン、入力欄）、`DeviceSetup`・`ClubPicker`・`EventPicker`
   - 完了条件: 390×844 で老人会・活動のボタンの文字が折り返さず、横にはみ出さない。`npm test -w web` が通る
-- [ ] **3. 管理画面のタブと期間の切り替えをスマホの幅に合わせる**
+- [x] **3. 管理画面のタブと期間の切り替えをスマホの幅に合わせる**
   - 先に書くテスト: なし（class だけの変更）
   - 実装: `app/web/src/admin/Admin.tsx`（タブを2行目にして横スクロール）、`app/web/src/admin/Dashboard.tsx` の `Seg`、`app/web/src/admin/Report.tsx` の期間のボタン
   - 完了条件: 390×844 でタブが全部押せ、期間のボタンの文字が折り返さない

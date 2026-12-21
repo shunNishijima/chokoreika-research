@@ -263,9 +263,10 @@ function Breakdown({ title, rows }: { title: string; rows: { label: string; coun
 
 function Seg({ value, onChange, items }: { value: string; onChange: (v: string) => void; items: [string, string][] }) {
   return (
-    <div className="flex rounded-xl border-2 border-line bg-card p-1">
+    // スマホ（768px 未満）は文字を少し小さくし、ボタンの中では折り返さない
+    <div className="flex rounded-xl border-2 border-line bg-card p-1 max-md:flex-wrap">
       {items.map(([k, l]) => (
-        <button key={k} onClick={() => onChange(k)} aria-pressed={value === k} className={`px-3 py-1.5 rounded-lg font-bold ${value === k ? "bg-navy text-white" : ""}`}>{l}</button>
+        <button key={k} onClick={() => onChange(k)} aria-pressed={value === k} className={`px-3 py-1.5 rounded-lg font-bold max-md:px-2 max-md:text-sm max-md:whitespace-nowrap ${value === k ? "bg-navy text-white" : ""}`}>{l}</button>
       ))}
     </div>
   );
