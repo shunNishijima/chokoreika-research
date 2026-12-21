@@ -8,7 +8,7 @@ import { CardIcon, CheckIcon, SparkIcon, SpeakerIcon } from "./icons";
 import { QrScanner } from "./QrScanner";
 import { CardPreview } from "./CardPreview";
 import { MoodPicker } from "./Mood";
-import { START_STEPS, dateKind, stepNumber, tokyoToday, type StartStep } from "./startEvent";
+import { START_STEPS, dateKind, digitsOnly, stepNumber, tokyoToday, typedDateMessage, typedEventDate, type StartStep } from "./startEvent";
 
 // 質問は管理画面の「アンケート」で追加・編集した内容をサーバーから受け取る
 export type SurveyQuestion = { id: number; key: string; title: string; hint: string; type: "single" | "text"; options: string[]; optional: boolean; builtin: boolean };
@@ -140,7 +140,7 @@ export function StartEvent({ clubs, onOpen }: { clubs: string[]; onOpen: (id: nu
       await qc.invalidateQueries({ queryKey: ["kiosk-activities", club] });
       setKind(name);
       setOtherDay(false);
-      setDate("");
+      setYmd(blankYmd());
       setStep("date");
     } catch {
       setMsg("活動名を保存できませんでした。もう一度押してください。");
@@ -149,7 +149,10 @@ export function StartEvent({ clubs, onOpen }: { clubs: string[]; onOpen: (id: nu
   // 会の日付: 「今日」はすぐ始める。「別の日」は日付を選んでから始める
   const today = tokyoToday();
   const [otherDay, setOtherDay] = useState(false);
-  const [date, setDate] = useState("");
+  // 「別の日」は年・月・日を数字で入れる。年には今年を入れておく
+  const blankYmd = () => ({ y: today.slice(0, 4), m: "", d: "" });
+  const [ymd, setYmd] = useState(blankYmd);
+  const otherDate = typedEventDate(ymd.y, ymd.m, ymd.d, today);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const start = async (date: string) => {
@@ -163,14 +166,15 @@ export function StartEvent({ clubs, onOpen }: { clubs: string[]; onOpen: (id: nu
       setBusy(false);
     }
   };
-  const Head = ({ title }: { title: string }) => (
+  // compact: スマホ（768px 未満）では小さくし、md: 以上は iPad 向けの大きさ（いまは「いつの会ですか？」だけ）
+  const Head = ({ title, compact = false }: { title: string; compact?: boolean }) => (
     <>
-      <p className="text-2xl text-ink-soft mt-4">運営の方へ　{stepNumber(step)} / {START_STEPS}</p>
-      <h1 className="text-5xl font-bold mb-8">{title}</h1>
+      <p className={compact ? "text-lg md:text-2xl text-ink-soft mt-1 md:mt-4" : "text-2xl text-ink-soft mt-4"}>運営の方へ　{stepNumber(step)} / {START_STEPS}</p>
+      <h1 className={compact ? "text-3xl md:text-5xl font-bold mb-4 md:mb-8" : "text-5xl font-bold mb-8"}>{title}</h1>
     </>
   );
   return (
-    <main className="min-h-full p-8 screen-in max-w-5xl mx-auto flex flex-col" key={step}>
+    <main className={`min-h-full ${step === "date" ? "p-4 md:p-8" : "p-8"} screen-in max-w-5xl mx-auto flex flex-col`} key={step}>
       {step === "club" && (
         <>
           <Head title="どの老人会の会ですか？" />
@@ -196,7 +200,7 @@ export function StartEvent({ clubs, onOpen }: { clubs: string[]; onOpen: (id: nu
           <Head title={`${club}の、何の会ですか？`} />
           <div className="grid gap-5 grid-cols-2">
             {activityNames.map((k) => (
-              <button key={k} onClick={() => { setKind(k); setOtherDay(false); setDate(""); setMsg(""); setStep("date"); }} className="rounded-3xl bg-card border-4 border-navy min-h-36 text-5xl font-bold shadow-md active:scale-[.98] transition">{k}</button>
+              <button key={k} onClick={() => { setKind(k); setOtherDay(false); setYmd(blankYmd()); setMsg(""); setStep("date"); }} className="rounded-3xl bg-card border-4 border-navy min-h-36 text-5xl font-bold shadow-md active:scale-[.98] transition">{k}</button>
             ))}
             <button onClick={() => { setTypedKind(""); setMsg(""); setStep("typingKind"); }} className="rounded-3xl bg-card border-4 border-dashed border-line min-h-36 text-3xl font-bold active:scale-[.98] transition">＋ 活動名を入れる</button>
           </div>
@@ -216,25 +220,36 @@ export function StartEvent({ clubs, onOpen }: { clubs: string[]; onOpen: (id: nu
       )}
       {step === "date" && (
         <>
-          <Head title="いつの会ですか？" />
-          <p className="text-2xl text-ink-soft mb-6">押すと受付が始まります。前の会やこれからの会の受付を入れるときは「別の日」を押してください。</p>
-          <div className="grid gap-5 grid-cols-2">
-            <button onClick={() => start(today)} disabled={busy} className="rounded-3xl bg-navy text-white min-h-36 text-5xl font-bold shadow-md active:scale-[.98] transition disabled:opacity-40">
-              今日<span className="block text-3xl font-normal mt-2">{jpDate(today)}</span>
+          <Head title="いつの会ですか？" compact />
+          <p className="text-lg md:text-2xl text-ink-soft mb-4 md:mb-6">押すと受付が始まります。前の会やこれからの会の受付を入れるときは「別の日」を押してください。</p>
+          <div className="grid gap-3 md:gap-5 grid-cols-2">
+            <button onClick={() => start(today)} disabled={busy} className="rounded-3xl bg-navy text-white min-h-24 md:min-h-36 px-2 text-3xl md:text-5xl font-bold shadow-md active:scale-[.98] transition disabled:opacity-40">
+              今日<span className="block whitespace-nowrap text-lg md:text-3xl font-normal mt-1 md:mt-2">{jpDate(today)}</span>
             </button>
-            <button onClick={() => setOtherDay(true)} disabled={busy} aria-pressed={otherDay} className={`rounded-3xl border-4 border-navy min-h-36 text-5xl font-bold shadow-md active:scale-[.98] transition disabled:opacity-40 ${otherDay ? "bg-sun-soft" : "bg-card"}`}>別の日</button>
+            <button onClick={() => setOtherDay(true)} disabled={busy} aria-pressed={otherDay} className={`rounded-3xl border-4 border-navy min-h-24 md:min-h-36 px-2 text-3xl md:text-5xl font-bold shadow-md active:scale-[.98] transition disabled:opacity-40 ${otherDay ? "bg-sun-soft" : "bg-card"}`}>別の日</button>
           </div>
           {otherDay && (
-            <div className="mt-8">
-              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="会の日付" className="w-full max-w-xl text-4xl rounded-2xl border-4 border-navy bg-card px-6 py-5" />
-              {date && <p className="text-4xl font-bold mt-5">{jpDate(date)}{dateKind(date, today)}</p>}
-              <button onClick={() => start(date)} disabled={!date || busy} className="mt-6 w-full rounded-2xl bg-navy text-white text-4xl font-bold min-h-28 disabled:opacity-40">この日付で受付を始める</button>
+            <div className="mt-4 md:mt-8">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-2 md:gap-x-4 text-2xl md:text-4xl font-bold">
+                {([["y", "年", 4, "w-24 md:w-40"], ["m", "月", 2, "w-16 md:w-28"], ["d", "日", 2, "w-16 md:w-28"]] as const).map(([key, label, max, width]) => (
+                  <label key={key} className="flex items-center gap-1 md:gap-2">
+                    <input type="text" inputMode="numeric" autoComplete="off" value={ymd[key]} maxLength={max} autoFocus={key === "m"} aria-label={label}
+                      onChange={(e) => setYmd((v) => ({ ...v, [key]: digitsOnly(e.target.value, max) }))}
+                      className={`${width} text-center rounded-2xl border-4 border-navy bg-card px-2 py-2 md:px-4 md:py-4`} />
+                    <span>{label}</span>
+                  </label>
+                ))}
+              </div>
+              {otherDate.ok
+                ? <p className="text-2xl md:text-4xl font-bold mt-3 md:mt-5">{jpDate(otherDate.date)}{dateKind(otherDate.date, today)}</p>
+                : typedDateMessage(otherDate.error) && <p aria-live="polite" className="text-xl md:text-2xl font-bold text-alert mt-3 md:mt-5">{typedDateMessage(otherDate.error)}</p>}
+              <button onClick={() => otherDate.ok && start(otherDate.date)} disabled={!otherDate.ok || busy} className="mt-4 md:mt-6 w-full rounded-2xl bg-navy text-white text-2xl md:text-4xl font-bold min-h-20 md:min-h-28 disabled:opacity-40">この日付で受付を始める</button>
             </div>
           )}
           {msg && <p role="alert" className="mt-5 text-2xl font-bold text-alert">{msg}</p>}
-          <div className="mt-auto pt-10 flex items-center gap-6">
+          <div className="mt-auto pt-6 md:pt-10 flex items-center gap-4 md:gap-6">
             <BigBack onClick={() => setStep("kind")} disabled={busy} />
-            <span className="text-2xl text-ink-soft">{club}・{kind}</span>
+            <span className="text-lg md:text-2xl text-ink-soft">{club}・{kind}</span>
           </div>
         </>
       )}
