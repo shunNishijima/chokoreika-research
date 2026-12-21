@@ -20,9 +20,9 @@
   - 完了条件: 390×844 でタブが全部押せ、期間のボタンの文字が折り返さない
 - [x] **4. アンケートの一覧をスマホの幅に収める**
   - 先に書くテスト: なし（class だけの変更）
-  - 実装: `app/web/src/admin/Survey.tsx` の一覧と編集欄の grid を1列のとき `grid-cols-1` にする
+  - 実装: `app/web/src/admin/Survey.tsx` の一覧と編集欄の grid を、スマホ（768px 未満）では `max-md:grid-cols-1` にする
   - 完了条件: 390×844 で `/admin/survey` が横にはみ出さない
-- [ ] **5. 設計ノートと全体の確認**
+- [x] **5. 設計ノートと全体の確認**
   - 先に書くテスト: なし
   - 実装: `index.html` の受付の使い方にスマホでも使えることを足す。`app/` で `npm run typecheck`・`npm test`・`npm run build`
   - 完了条件: すべて通り、iPad・PC の見た目が変更前と同じで、PR の `check` が通る
