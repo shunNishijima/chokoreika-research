@@ -106,3 +106,12 @@ test("given 追加した質問 / when 削除 / then 一覧と受付から消え�
   const csv = await (await app().request("/api/admin/export/answers.csv", { headers: admin })).text();
   assert.ok(!csv.includes("歌を歌いたい"));
 });
+
+test("given 来かたの質問 / when 受付で自転車を選んで登録 / then 選択肢に自転車があり、登録できる", async () => {
+  const qs = (await req("/api/admin/questions")).body;
+  assert.ok(qs.find((q: any) => q.key === "mobility").options.includes("自転車"));
+  const reg = await req(`/api/kiosk/events/${eventId}/register`, "POST", { consent: true, name: "自転車 太郎", mobility: "自転車" }, { "content-type": "application/json" });
+  assert.equal(reg.status, 201);
+  const p = (await req("/api/admin/participants")).body.find((x: any) => x.code === reg.body.code);
+  assert.equal(p.mobility, "自転車");
+});
