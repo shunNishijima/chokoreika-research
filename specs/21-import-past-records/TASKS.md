@@ -61,3 +61,7 @@
   - 先に書くテスト: `app/web/test/importFile.test.tsx` の「取り込んだあとにもう一度確かめた / 最後に始めた方（新しい確認）の結果を出す」
   - 実装: `app/web/src/admin/importFile.ts`（`newestResult`）、`app/web/src/admin/Import.tsx`（確かめるときに取り込みの結果を消す、ファイルの選択欄を読んだあとに空にする、選んだファイル名を出す）
   - 完了条件: `npm test -w web`・`npm run typecheck`・`npm run build` が通る
+- [ ] **15. web: スマホの幅で「過去の記録」タブが横にはみ出さない**
+  - 先に書くテスト: なし（クラスだけの変更で、ロジックはない）
+  - 実装: `app/web/src/admin/Import.tsx`（ファイル名を折り返す、表を `overflow-x-auto` で包む、日付・数を `whitespace-nowrap`、ファイルの列に最小幅）
+  - 完了条件: `npm run typecheck`・`npm test`・`npm run build` が通り、390px 幅で横にはみ出さない（画面確認は親エージェント）
