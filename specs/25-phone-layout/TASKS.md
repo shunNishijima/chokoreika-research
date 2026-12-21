@@ -18,7 +18,7 @@
   - 先に書くテスト: なし（class だけの変更）
   - 実装: `app/web/src/admin/Admin.tsx`（タブを2行目にして横スクロール）、`app/web/src/admin/Dashboard.tsx` の `Seg`、`app/web/src/admin/Report.tsx` の期間のボタン
   - 完了条件: 390×844 でタブが全部押せ、期間のボタンの文字が折り返さない
-- [ ] **4. アンケートの一覧をスマホの幅に収める**
+- [x] **4. アンケートの一覧をスマホの幅に収める**
   - 先に書くテスト: なし（class だけの変更）
   - 実装: `app/web/src/admin/Survey.tsx` の一覧と編集欄の grid を1列のとき `grid-cols-1` にする
   - 完了条件: 390×844 で `/admin/survey` が横にはみ出さない
