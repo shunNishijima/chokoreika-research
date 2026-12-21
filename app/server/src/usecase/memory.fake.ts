@@ -151,6 +151,12 @@ export function createMemoryStore() {
       p.isTest = isTest;
       return participantRow(p);
     },
+    async setTown(code, town) {
+      const p = participants.find((x) => x.code === code && x.consent);
+      if (!p) return null;
+      p.town = town;
+      return participantRow(p);
+    },
   };
 
   const attendanceRepo: AttendanceRepository = {

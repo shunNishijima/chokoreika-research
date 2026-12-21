@@ -53,6 +53,13 @@ export function createAdminEventsUsecases({ events, attendances, participants, n
     return p ? toAdminParticipant(p) : null;
   }
 
+  // 市町村を直す（#33）。記録に同意していない人の属性は保存しない決まりなので断る
+  async function setParticipantTown(code: string, town: string | null) {
+    const p = await participants.setTown(code, town);
+    if (p) return { kind: "ok" as const, participant: toAdminParticipant(p) };
+    return (await participants.findByCode(code)) ? { kind: "noConsent" as const } : { kind: "notFound" as const };
+  }
+
   return {
     listEvents,
     createEvent,
@@ -62,5 +69,6 @@ export function createAdminEventsUsecases({ events, attendances, participants, n
     deleteAttendance,
     listParticipants,
     setParticipantTest,
+    setParticipantTown,
   };
 }
