@@ -123,3 +123,13 @@ test("given 来たときと帰るときの気持ち / when 集計 / then 両方�
   assert.equal(d.mood.improved, 2);
   assert.deepEqual(d.mood.beforeDist, [0, 1, 1, 0, 1]);
 });
+
+test("given 自転車・杖・歩いて・その他で来た人 / when 集計 / then 自転車は杖・手押し車などに数えない", () => {
+  const ps = ["自転車", "自転車", "杖をついて", "歩いて", "その他"].map((mobility, i) => ({ ...people(1)[0], id: i + 1, code: String(i + 1).padStart(4, "0"), mobility }));
+  const d = buildDashboard({
+    events: [{ id: 1, date: "2026-12-16", kind: "映画会" }],
+    participants: ps,
+    attendances: ps.map((p) => ({ eventId: 1, participantId: p.id, role: "参加" })),
+  }, {});
+  assert.equal(d.kpis.assistedMobilityRate, 1 / 5);
+});

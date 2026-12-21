@@ -1,4 +1,4 @@
-import { pgTable, serial, text, boolean, date, timestamp, integer, smallint, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, boolean, date, timestamp, integer, smallint, uniqueIndex, jsonb } from "drizzle-orm/pg-core";
 
 // 過去の記録（Excel・CSV）を取り込んだ履歴。取り込んだ記録には importId が付き、取り込みごとに取り消せる
 export const imports = pgTable("imports", {
@@ -6,10 +6,14 @@ export const imports = pgTable("imports", {
   fileName: text("file_name").notNull().default(""),
   // 取り込んだ管理者のメール（試用モードは「認証なし」）
   admin: text("admin").notNull().default(""),
+  // 取り込んだもの: records（過去の出席の記録）| survey（紙アンケートの回答）
+  kind: text("kind").notNull().default("records"),
   // この取り込みで作った会・参加者・出席の数
   events: integer("events").notNull().default(0),
   participants: integer("participants").notNull().default(0),
   attendances: integer("attendances").notNull().default(0),
+  // この取り込みで入れたアンケートの回答の数
+  responses: integer("responses").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -126,3 +130,46 @@ export const answers = pgTable(
   },
   (t) => [uniqueIndex("answers_participant_question").on(t.participantId, t.questionId)],
 );
+
+// 紙アンケート（映画会アンケートなど）の回答。1行 = 原票1枚。取り込みで入れ、名前で参加者につなぐ（つなげないものは participant_id が空）。
+// 同じ人が時期を変えて何度も答えてもよい（surveyed_on で区別する）
+export const surveyResponses = pgTable("survey_responses", {
+  id: serial("id").primaryKey(),
+  importId: integer("import_id").references(() => imports.id, { onDelete: "set null" }),
+  participantId: integer("participant_id").references(() => participants.id, { onDelete: "set null" }),
+  eventId: integer("event_id").references(() => events.id, { onDelete: "set null" }),
+  // 回答日（アンケートの実施日）
+  surveyedOn: date("surveyed_on", { mode: "string" }).notNull(),
+  // 人とのつながり方: existing（登録済みの人）| new（この回答で登録した人）| anonymous（無記名）| unlinked（つなげていない）
+  link: text("link").notNull().default(""),
+  // 名前は人につなぐ・あとでつなぎ直すためだけに使い、管理画面・管理 API には出さない（participants.name と同じ）
+  name: text("name"),
+  sc: text("sc"),
+  activity: text("activity"),
+  visitCount: text("visit_count"),
+  // 選んだ参加理由（問3）。質問に答えていなければ NULL
+  reasons: text("reasons").array(),
+  reasonOther: text("reason_other"),
+  minutes: integer("minutes"),
+  mobilityToday: text("mobility_today"),
+  mobilityUsual: text("mobility_usual"),
+  age: integer("age"),
+  ageNote: text("age_note"),
+  gender: text("gender"),
+  town: text("town"),
+  chome: text("chome"),
+  living: text("living"),
+  memberStatus: text("member_status"),
+  // 所属老人会: 書いたとおり と、同じ会と確認できた名前（できなければ NULL）
+  clubRaw: text("club_raw"),
+  club: text("club"),
+  outing: text("outing"),
+  sourceRef: text("source_ref"),
+  // シートの「確認事項」
+  reviewNote: text("review_note"),
+  // 取り込みで足したメモ（つなげなかった理由・登録との食い違い・未確認の表記）
+  issues: text("issues").array().notNull().default([]),
+  // 登録済みの参加者の空欄に埋めた項目と値（取り消しで戻す）
+  filled: jsonb("filled").$type<Record<string, string>>().notNull().default({}),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

@@ -111,7 +111,7 @@ test("given 正しい表 / when 取り込む / then 会・人・出席をその�
 
   const list = await imp.listImports();
   assert.equal(list.length, 1);
-  assert.deepEqual({ ...list[0], id: 0, createdAt: null }, { id: 0, fileName: "過去.xlsx", admin: "admin@example.com", events: 3, participants: 3, attendances: 4, createdAt: null });
+  assert.deepEqual({ ...list[0], id: 0, createdAt: null }, { id: 0, fileName: "過去.xlsx", admin: "admin@example.com", kind: "records", events: 3, participants: 3, attendances: 4, responses: 0, createdAt: null });
 });
 
 test("given 既にある会・人（ID と名前）と、デモ・テストの会・人 / when 取り込む / then 本物の会・人にだけまとめる", async () => {

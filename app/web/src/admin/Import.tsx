@@ -154,24 +154,26 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
   return <li className="rounded-xl bg-paper p-3"><p className="text-sm text-ink-soft">{label}</p><p className="text-xl font-bold">{value}</p>{note && <p className="text-xs text-ink-soft">{note}</p>}</li>;
 }
 
-function History({ rows }: { rows: ImportHistoryRow[] }) {
+// 取り込みの履歴と取り消し（アンケート分析タブでも使う）
+export function History({ rows }: { rows: ImportHistoryRow[] }) {
   const qc = useQueryClient();
   const [confirm, setConfirm] = useState<number | null>(null);
   const undo = useMutation({ mutationFn: (id: number) => api(`/api/admin/imports/${id}`, { method: "DELETE" }), onSuccess: () => { setConfirm(null); qc.invalidateQueries(); } });
   return (
     <section className="rounded-2xl bg-card border border-line p-5">
       <h2 className="text-xl font-bold mb-1">取り込んだ履歴</h2>
-      <p className="text-ink-soft mb-3">取り消すと、その取り込みで入れた出席を消します。取り込みで作った会や参加者は、ほかに記録がなければ一緒に消えます（受付で増えた記録は残ります）。</p>
+      <p className="text-ink-soft mb-3">取り消すと、その取り込みで入れた出席を消します。取り込みで作った会や参加者は、ほかに記録がなければ一緒に消えます（受付で増えた記録は残ります）。アンケートの取り込みは、回答を消し、空欄に埋めた項目も空欄に戻します。</p>
       {undo.isError && <p role="alert" className="mb-3 font-bold text-alert">取り消せませんでした。もう一度お試しください。</p>}
       {rows.length === 0 ? <p className="text-ink-soft">まだありません</p> : (
         <div className="overflow-x-auto">
           <table className="w-full text-left [&_td]:py-2 [&_td]:pr-4 [&_th]:pr-4 [&_th]:whitespace-nowrap">
-            <thead className="text-sm text-ink-soft"><tr><th>取り込んだ日時</th><th>ファイル</th><th>会</th><th>参加者</th><th>出席</th><th /></tr></thead>
+            <thead className="text-sm text-ink-soft"><tr><th>取り込んだ日時</th><th>種類</th><th>ファイル</th><th>会</th><th>参加者</th><th>出席</th><th>回答</th><th /></tr></thead>
             <tbody>{rows.map((r) => (
               <tr key={r.id} className="border-t border-line">
                 <td className="whitespace-nowrap">{new Date(r.createdAt).toLocaleString("ja-JP", { dateStyle: "short", timeStyle: "short" })}</td>
+                <td className="whitespace-nowrap">{r.kind === "survey" ? "アンケート" : "出席の記録"}</td>
                 <td className="min-w-40 break-all">{r.fileName || "—"}<span className="block text-xs text-ink-soft">{r.admin}</span></td>
-                <td className="tabular-nums whitespace-nowrap">{r.events}</td><td className="tabular-nums whitespace-nowrap">{r.participants}</td><td className="tabular-nums whitespace-nowrap">{r.attendances}</td>
+                <td className="tabular-nums whitespace-nowrap">{r.events}</td><td className="tabular-nums whitespace-nowrap">{r.participants}</td><td className="tabular-nums whitespace-nowrap">{r.attendances}</td><td className="tabular-nums whitespace-nowrap">{r.responses ?? 0}</td>
                 <td className="text-right whitespace-nowrap">
                   {confirm === r.id ? (
                     <span className="flex gap-1 justify-end"><button onClick={() => undo.mutate(r.id)} disabled={undo.isPending} className="rounded-lg bg-alert text-white px-3 py-1 font-bold">取り消す</button><button onClick={() => setConfirm(null)} className="rounded-lg border-2 border-line px-3 py-1">やめる</button></span>

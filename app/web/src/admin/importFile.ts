@@ -17,7 +17,7 @@ export const IMPORT_COLUMNS: readonly (readonly [string, string])[] = [
   ["老人会", "本人が入っている老人会"],
   ["きっかけ", "チラシ / 知り合いに誘われた / 老人会の声かけ / その他"],
   ["一人暮らし", "はい / いいえ / 答えない"],
-  ["来かた", "歩いて / 杖をついて / 手押し車 / 車いす / 送迎 / その他"],
+  ["来かた", "歩いて / 自転車 / 杖をついて / 手押し車 / 車いす / 送迎 / その他"],
   ["役割", "参加 / 準備を手伝った / 担当（空欄なら「参加」）"],
   ["来たときの気持ち", "1〜5"],
   ["帰るときの気持ち", "1〜5"],
@@ -116,7 +116,8 @@ export type ImportSummary = {
   error?: string;
 };
 // GET /api/admin/imports の行
-export type ImportHistoryRow = { id: number; fileName: string; admin: string; events: number; participants: number; attendances: number; createdAt: string };
+// kind は records（過去の出席の記録）か survey（紙アンケートの回答）
+export type ImportHistoryRow = { id: number; fileName: string; admin: string; kind?: string; events: number; participants: number; attendances: number; responses?: number; createdAt: string };
 
 const EMPTY_SUMMARY: ImportSummary = {
   rows: 0, errorCount: 0, errors: [], unknownColumns: [], events: [], newPeople: 0, linkedById: 0, linkedByExternalId: 0, linkedByName: 0, attendances: 0, duplicates: 0,

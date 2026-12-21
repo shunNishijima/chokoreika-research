@@ -1,5 +1,7 @@
 // usecase が使う repository のインターフェース（port）と、それが扱う記録の型。
 // 実装は src/infra/（Drizzle）とテスト用の memory.fake.ts。ここでは hono / drizzle を import しない。
+import type { StoredSurveyResponse } from "../domain/surveyAnalysis.js";
+import type { FillField, SurveyAnswers } from "../domain/surveyImport.js";
 
 export type OptionLists = { town: string[]; club: string[] };
 
@@ -104,8 +106,33 @@ export type NewImport = {
   people: { externalId: string | null; consent: boolean; attributes: Partial<ParticipantAttributes>; createdAt: Date }[];
   attendances: { event: ImportRef; person: ImportRef; role: string; moodBefore: number | null; moodAfter: number | null; checkedInAt: Date }[];
 };
-// 取り込みの履歴。events・participants・attendances はその取り込みで作った数
-export type ImportRecord = { id: number; fileName: string; admin: string; events: number; participants: number; attendances: number; createdAt: Date };
+// 取り込みの履歴。kind は records（過去の出席の記録）か survey（紙アンケートの回答）。events・participants・attendances・responses はその取り込みで作った数
+export type ImportRecord = { id: number; fileName: string; admin: string; kind: string; events: number; participants: number; attendances: number; responses: number; createdAt: Date };
+
+// 紙アンケートの回答の取り込み。会・参加者は、既にあるものは ID、この取り込みで作るものは events・people の添字で指す
+export type NewSurveyResponse = SurveyAnswers & {
+  surveyedOn: string;
+  // 人につなぐ・つなぎ直すためだけに保存する（管理 API には出さない）
+  name: string | null;
+  link: string;
+  event: ImportRef;
+  person: ImportRef | null;
+  issues: string[];
+  // 登録済みの人（person が ID）の空欄に埋める項目と値。保存するときに空欄でなくなっていれば埋めず、記録からも外す
+  filled: Partial<Record<FillField, string>>;
+};
+export type NewSurveyImport = {
+  fileName: string;
+  admin: string;
+  events: (NewEvent & { createdAt: Date })[];
+  // 回答から新しく登録する人（同意あり）
+  people: { attributes: Partial<ParticipantAttributes>; createdAt: Date }[];
+  // 役割は「参加」
+  attendances: { event: ImportRef; person: ImportRef; checkedInAt: Date }[];
+  responses: NewSurveyResponse[];
+};
+// 保存した回答（名前を除く）
+export type SurveyResponseRecord = StoredSurveyResponse & { importId: number | null; createdAt: Date };
 
 export interface SettingRepository {
   get(key: string): Promise<string | null>;
@@ -211,10 +238,19 @@ export interface ImportRepository {
   // 1つのトランザクションで、履歴・会・参加者・出席を保存し、作った記録に履歴の ID を付ける。
   // 参加者の ID は今の最大の ID から makeCode で順に振る。既にある出席（同じ会・同じ人）は入れず、その数を alreadyThere で返す
   save(input: NewImport, makeCode: (maxCode: string | null) => string): Promise<ImportRecord & { alreadyThere: number }>;
+  // 1つのトランザクションで、履歴（kind = survey）・会・参加者・出席・空欄の埋め込み・回答を保存する。
+  // 既にある出席は入れず alreadyThere で返す。埋めた項目の数を filled で返す
+  saveSurvey(input: NewSurveyImport, makeCode: (maxCode: string | null) => string): Promise<ImportRecord & { alreadyThere: number; filled: number }>;
   // 新しい順（ID の降順）で返す
   list(): Promise<ImportRecord[]>;
-  // 1つのトランザクションで、その取り込みの出席を消し、その取り込みで作った会・参加者のうち出席が残っていないものを消し、履歴を消す。ない ID は false
+  // 1つのトランザクションで、その取り込みの回答が埋めた項目を（今も同じ値なら）空欄に戻し、回答を消し、その取り込みの出席を消し、
+  // その取り込みで作った会・参加者のうち出席が残っていないものを消し、履歴を消す。ない ID は false
   undo(id: number): Promise<boolean>;
+}
+
+export interface SurveyResponseRepository {
+  // 回答日・原票参照・ID の順で返す（名前は返さない）
+  list(): Promise<SurveyResponseRecord[]>;
 }
 
 // 合言葉のハッシュ（実装は infra/crypto.ts の scrypt）

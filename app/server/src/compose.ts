@@ -11,6 +11,7 @@ import { createAdminSurveyUsecases } from "./usecase/adminSurvey.js";
 import { createKioskUsecases } from "./usecase/kiosk.js";
 import { createKioskDeviceUsecases } from "./usecase/kioskDevice.js";
 import { createSurveyUsecases } from "./usecase/survey.js";
+import { createSurveyResponsesUsecases } from "./usecase/surveyResponses.js";
 
 // kioskOpen=true は試用モード: 受付の端末登録（合言葉）なしで使え、運営がその場で会を作れる
 export type AppConfig = { db: Db; sessionSecret: string; kioskOpen?: boolean; authenticateAdmin: AdminAuthenticator };
@@ -24,5 +25,6 @@ export function createApp({ db, sessionSecret, kioskOpen = false, authenticateAd
   const adminSurvey = createAdminSurveyUsecases({ ...repos, survey, newQuestionKey: randomQuestionKey });
   const adminReports = createAdminReportsUsecases({ ...repos, survey, newToken: randomToken, now: () => new Date() });
   const adminImport = createAdminImportUsecases({ ...repos, newToken: randomToken, now: () => new Date() });
-  return createHttpApp({ sessionSecret, authenticateAdmin, kiosk, kioskDevice, adminEvents, adminSurvey, adminReports, adminImport });
+  const surveyResponses = createSurveyResponsesUsecases({ ...repos, newToken: randomToken, now: () => new Date() });
+  return createHttpApp({ sessionSecret, authenticateAdmin, kiosk, kioskDevice, adminEvents, adminSurvey, adminReports, adminImport, surveyResponses });
 }
