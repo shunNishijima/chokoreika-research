@@ -125,22 +125,80 @@ test("given 活動を選んだ / when 今日 / then 今日の日付で会を始�
   } finally { await s.cleanup(); }
 });
 
-test("given 別の日 / when 日付を選んで始める / then その日付を（過去の会）付きで出し、その日付で会を始める", async () => {
+test("given 別の日 / when 開く / then 年に今年が入り、月・日は空で、日付選び（type=date）は出ない", async () => {
   const s = await renderStart();
   try {
     await s.click("A");
     await s.click("朝ご飯会");
     await s.click("別の日");
+    const field = (label: string) => s.renderer.root.findByProps({ "aria-label": label });
+    assert.equal(field("年").props.value, tokyoToday().slice(0, 4));
+    assert.equal(field("月").props.value, "");
+    assert.equal(field("日").props.value, "");
+    assert.equal(field("月").props.autoFocus, true);
+    for (const label of ["年", "月", "日"]) {
+      assert.equal(field(label).props.type, "text");
+      assert.equal(field(label).props.inputMode, "numeric");
+    }
+    assert.equal(s.renderer.root.findAll((n) => n.type === "input" && n.props.type === "date").length, 0);
     assert.equal(s.button("この日付で受付を始める")?.props.disabled, true);
-    const input = s.renderer.root.findByProps({ "aria-label": "会の日付" });
-    await act(async () => input.props.onChange({ target: { value: "2020-05-01" } }));
-    assert.ok(s.screenText().includes(`${jpDate("2020-05-01")}（過去の会）`));
-    await act(async () => input.props.onChange({ target: { value: "2099-05-01" } }));
-    assert.ok(s.screenText().includes(`${jpDate("2099-05-01")}（これからの会）`));
-    await act(async () => input.props.onChange({ target: { value: "2020-05-01" } }));
+  } finally { await s.cleanup(); }
+});
+
+test("given 別の日 / when 全角で月・日を入れて始める / then その日付を（過去の会）付きで出し、その日付で会を始める", async () => {
+  const s = await renderStart();
+  try {
+    await s.click("A");
+    await s.click("朝ご飯会");
+    await s.click("別の日");
+    const type = async (label: string, value: string) => {
+      await act(async () => s.renderer.root.findByProps({ "aria-label": label }).props.onChange({ target: { value } }));
+    };
+    await type("年", "２０２０");
+    await type("月", "１０");
+    await type("日", "4日");
+    assert.equal(s.renderer.root.findByProps({ "aria-label": "月" }).props.value, "10");
+    assert.equal(s.renderer.root.findByProps({ "aria-label": "日" }).props.value, "4");
+    assert.ok(s.screenText().includes(`${jpDate("2020-10-04")}（過去の会）`));
+    // 明日はこれからの会
+    const [ty, tm, td] = tokyoToday().split("-").map(Number);
+    const tomorrow = new Date(Date.UTC(ty, tm - 1, td + 1)).toISOString().slice(0, 10);
+    const [y2, m2, d2] = tomorrow.split("-");
+    await type("年", y2);
+    await type("月", m2);
+    await type("日", d2);
+    assert.ok(s.screenText().includes(`${jpDate(tomorrow)}（これからの会）`));
+    await type("年", "2020");
+    await type("月", "10");
+    await type("日", "4");
     await s.click("この日付で受付を始める");
-    assert.deepEqual(s.sent, [{ club: "A", kind: "朝ご飯会", date: "2020-05-01" }]);
+    assert.deepEqual(s.sent, [{ club: "A", kind: "朝ご飯会", date: "2020-10-04" }]);
     assert.deepEqual(s.opened, [42]);
+  } finally { await s.cleanup(); }
+});
+
+test("given ありえない日付・範囲外 / when 入れる / then 知らせて、始めるボタンは押せない", async () => {
+  const s = await renderStart();
+  try {
+    await s.click("A");
+    await s.click("朝ご飯会");
+    await s.click("別の日");
+    const type = async (label: string, value: string) => {
+      await act(async () => s.renderer.root.findByProps({ "aria-label": label }).props.onChange({ target: { value } }));
+    };
+    await type("月", "2");
+    assert.ok(!s.screenText().includes("その日付はありません"));
+    await type("日", "30");
+    assert.ok(s.screenText().includes("その日付はありません"));
+    assert.equal(s.button("この日付で受付を始める")?.props.disabled, true);
+    await type("年", "1999");
+    await type("日", "1");
+    assert.ok(s.screenText().includes("選べるのは2000年1月1日から1年先までです"));
+    assert.equal(s.button("この日付で受付を始める")?.props.disabled, true);
+    await type("年", "2000");
+    assert.ok(!s.screenText().includes("選べるのは"));
+    assert.equal(s.button("この日付で受付を始める")?.props.disabled, false);
+    assert.deepEqual(s.sent, []);
   } finally { await s.cleanup(); }
 });
 
