@@ -1,6 +1,6 @@
 // 紙アンケートの回答の一覧と区分ごとの分析（純粋関数）。回答につながった人の出席の記録から参加回数を数える。
 // 名前はここに渡さない（回答の名前は人につなぐためだけに使い、管理画面・管理 API には出さない）。
-import { SURVEY_REASONS, type SurveyAnswers, type SurveyLink } from "./surveyImport.js";
+import { reviewNoteUnresolved, SURVEY_REASONS, type SurveyAnswers, type SurveyLink } from "./surveyImport.js";
 
 // survey_responses の1行（名前を除く）
 export type StoredSurveyResponse = SurveyAnswers & {
@@ -22,7 +22,7 @@ export type SurveyListRow = Omit<StoredSurveyResponse, "participantId" | "eventI
   // つながった人の参加者ID
   code: string | null;
   link: SurveyLink;
-  // 確認事項かメモがある
+  // 要確認: 取り込みのメモがあるか、確認事項に未解決の点がある（確認事項の文はそのまま reviewNote で出す）
   needsReview: boolean;
   // 記録上の参加回数（つながった人だけ）: 全期間・実施日を含む365日・最初に出席した会の日付
   attendance: { total: number; last365: number; first: string | null } | null;
@@ -50,7 +50,7 @@ export function buildSurveyRows(responses: StoredSurveyResponse[], data: SurveyR
       code: linked ? codeById.get(participantId!)! : null,
       // つないだ人があとで消えたときは「つなげていない」
       link: (linked ? link : link === "anonymous" ? "anonymous" : "unlinked") as SurveyLink,
-      needsReview: !!r.reviewNote || r.issues.length > 0,
+      needsReview: reviewNoteUnresolved(r.reviewNote) || r.issues.length > 0,
       attendance: linked ? { total: dates.length, last365: dates.filter((d) => d > from && d <= r.surveyedOn).length, first: dates[0] ?? null } : null,
     };
   });

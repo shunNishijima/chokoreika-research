@@ -5,7 +5,7 @@ import { tokyoDate } from "../domain/dates.js";
 import { importedAt, type RowError } from "../domain/importer.js";
 import { nextCode } from "../domain/metrics.js";
 import { analyzeSurvey, buildSurveyRows, type SurveyListRow } from "../domain/surveyAnalysis.js";
-import { FILL_FIELDS, parseSurveyTable, planSurveyImport, type FillField, type SurveyLink } from "../domain/surveyImport.js";
+import { FILL_FIELDS, parseSurveyTable, planSurveyImport, reviewNoteUnresolved, type FillField, type SurveyLink } from "../domain/surveyImport.js";
 import type {
   AttendanceRepository, DemoFilter, EventRepository, ImportRecord, ImportRepository, NewSurveyImport, OptionRepository, ParticipantRepository, SurveyResponseRepository,
 } from "./ports.js";
@@ -113,7 +113,7 @@ export function createSurveyResponsesUsecases(deps: SurveyResponsesDeps) {
       filled: fills.reduce((n, r) => n + Object.keys(r.filled).length, 0),
       filledPeople: new Set(fills.map((r) => r.code)).size,
       conflicts: plan.responses.filter((r) => r.issues.some((i) => i.startsWith("登録と違う"))).length,
-      needsReview: plan.responses.filter((r) => r.row.reviewNote || r.issues.length).length,
+      needsReview: plan.responses.filter((r) => reviewNoteUnresolved(r.row.reviewNote) || r.issues.length).length,
       sameAsBefore: plan.sameAsBefore,
       rowsDetail: plan.responses.map((r) => ({
         line: r.line, surveyedOn: r.row.surveyedOn, sc: r.row.sc, link: r.link, code: r.code, attendance: r.attendance,

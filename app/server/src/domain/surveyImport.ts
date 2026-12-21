@@ -144,8 +144,14 @@ export function attrsFromAnswers(a: Pick<SurveyAnswers, "gender" | "age" | "livi
   };
 }
 
-// 名前の読み取りが要確認か（確認事項に「氏名」か「名前」と「要確認」がある）
-export const nameUncertain = (note: string | null) => !!note && /氏名|名前/.test(note) && note.includes("要確認");
+// 名前の読み取りが要確認か: 確認事項の同じ文に「氏名」か「名前」と、未解決の言葉（不明・要確認・読め・判読）がある。
+// 「名簿の表記に統一」「名簿と一致」など、名前を確かめ終えた説明だけなら要確認ではない
+const sentences = (note: string) => note.split(/[。\n]/);
+export const nameUncertain = (note: string | null) =>
+  !!note && sentences(note).some((x) => /氏名|名前/.test(x) && /不明|要確認|読め|判読/.test(x));
+
+// 確認事項に未解決の点があるか（要確認・不明・読め・判読・跡・推定）。「名簿表記に統一」「答えないを保持」などの説明だけなら false
+export const reviewNoteUnresolved = (note: string | null) => !!note && /要確認|不明|読め|判読|跡|推定/.test(note);
 
 export type ImportRef = { id: number } | { newIndex: number };
 export type SurveyLink = "existing" | "new" | "anonymous" | "unlinked";
