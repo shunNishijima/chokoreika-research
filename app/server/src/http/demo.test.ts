@@ -93,3 +93,22 @@ test("given 実データの会と参加者 / when テストの印を付けて de
   await req(`/api/admin/participants/${b.body.code}`, "PATCH", { isTest: false });
   assert.ok((await req("/api/admin/participants?demo=0")).body.some((p: any) => p.code === b.body.code));
 });
+
+test("given 実データの参加者 / when 市町村を PATCH / then 変わり、同意なしは 400、ない番号は 404、空の本文は 400", async () => {
+  const ev = await req("/api/kiosk/events", "POST", { club: "みゆき会", kind: "朝ご飯会" });
+  const a = await req(`/api/kiosk/events/${ev.body.id}/register`, "POST", { consent: true, name: "本物 五郎" });
+  const ok = await req(`/api/admin/participants/${a.body.code}`, "PATCH", { town: " 豊中市 " });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.town, "豊中市");
+  assert.equal("name" in ok.body, false);
+  assert.equal((await req("/api/admin/participants")).body.find((p: any) => p.code === a.body.code).town, "豊中市");
+  assert.equal((await req(`/api/admin/participants/${a.body.code}`, "PATCH", { town: null })).body.town, null);
+  const n = await req(`/api/kiosk/events/${ev.body.id}/register`, "POST", { consent: false });
+  const refused = await req(`/api/admin/participants/${n.body.code}`, "PATCH", { town: "豊中市", isTest: true });
+  assert.equal(refused.status, 400);
+  const after = (await req("/api/admin/participants")).body.find((p: any) => p.code === n.body.code);
+  assert.equal(after.town, null);
+  assert.equal(after.isTest, false); // 断ったときはテストの印も変えない
+  assert.equal((await req("/api/admin/participants/9999", "PATCH", { town: "豊中市" })).status, 404);
+  assert.equal((await req(`/api/admin/participants/${a.body.code}`, "PATCH", {})).status, 400);
+});
