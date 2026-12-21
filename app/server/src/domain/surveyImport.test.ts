@@ -57,14 +57,24 @@ test("given 数で読めない時間・年齢 / when 表を読む / then 取り�
   assert.deepEqual(r.rows[0].notes, ["会場までの時間が数で読めない: 約10"]);
 });
 
-test("given 所属老人会の書き方 / when 確かめる / then 確認できた会（設定の一覧・会の主催・みゆき）だけ名前にし、ほかは null", () => {
-  const known = ["のぞみ会", "しまだグループ"];
+test("given 所属老人会の書き方 / when 確かめる / then 確認できた会（設定の一覧・会の主催・確認済みの書き方）だけ名前にし、ほかは null", () => {
+  const known = ["さくら会", "しまだグループ"];
   assert.equal(resolveClub("みゆき", known), "みゆき会");
   assert.equal(resolveClub("みゆき会", known), "みゆき会");
-  assert.equal(resolveClub("のぞみ会", known), "のぞみ会");
+  assert.equal(resolveClub("さくら会", known), "さくら会");
   assert.equal(resolveClub("みゆきクラブ", known), null);
-  assert.equal(resolveClub("豊南", known), null);
   assert.equal(resolveClub(null, known), null);
+});
+
+test("given 運営が確認した書き方（#29） / when 所属老人会を確かめる / then 豊南はほうなん、島田栄寿会・のぞみ会はしまだグループ。喜楽会・如月・みゆきクラブはそろえない", () => {
+  assert.equal(resolveClub("豊南", []), "ほうなん");
+  assert.equal(resolveClub("島田栄寿会", []), "しまだグループ");
+  assert.equal(resolveClub("のぞみ会", []), "しまだグループ");
+  // 設定の一覧に同じ名前があっても、確認済みの書き方（SC の名前）を使う
+  assert.equal(resolveClub("のぞみ会", ["のぞみ会"]), "しまだグループ");
+  assert.equal(resolveClub("喜楽会", []), null);
+  assert.equal(resolveClub("如月", []), null);
+  assert.equal(resolveClub("みゆきクラブ", []), null);
 });
 
 test("given 年齢 / when 年代にする / then 受付の年代の区分", () => {
