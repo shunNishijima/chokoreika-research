@@ -32,7 +32,7 @@ const TABLE = [
   row({ ...S, "氏名（問1）": "", "原票参照": "しまだ 02", "確認事項": "無記名。", "暮らしの様子（問10）": "ひとり暮らし" }),
   row({ ...M, "氏名（問1）": "架空 二子", "原票参照": "みゆき 01", "性別（問8）": "女性", "所属老人会（問11）": "みゆき", "暮らしの様子（問10）": "家族などと一緒に暮らしている" }),
   row({ ...M, "氏名（問1）": "架空 三子", "原票参照": "みゆき 02", "確認事項": "氏名の漢字は要確認。" }),
-  row({ ...M, "氏名（問1）": "架空 四子", "原票参照": "みゆき 03", "年齢（歳・問7）": "88", "所属老人会（問11）": "みゆきクラブ" }),
+  row({ ...M, "氏名（問1）": "架空 四子", "原票参照": "みゆき 03", "確認事項": "名前は名簿表記に統一。", "年齢（歳・問7）": "88", "所属老人会（問11）": "みゆきクラブ" }),
 ];
 const input = (dryRun: boolean, table = TABLE) => ({ fileName: "映画会アンケート.xlsx", table, dryRun, admin: "admin@example.com" });
 
@@ -63,7 +63,7 @@ test("given アンケートの表 / when 確かめる / then 数と行ごとの�
   const s = r.summary;
   assert.deepEqual(
     [s.rows, s.responses, s.linkedExisting, s.newPeople, s.anonymous, s.unlinked, s.attendances, s.alreadyThere, s.filled, s.filledPeople, s.conflicts, s.needsReview, s.sameAsBefore, s.errorCount],
-    [5, 5, 2, 1, 1, 1, 2, 1, 5, 2, 1, 4, 0, 0],
+    [5, 5, 2, 1, 1, 1, 2, 1, 5, 2, 1, 3, 0, 0],
   );
   assert.deepEqual(s.events, [
     { date: "2026-12-16", kind: "映画会", host: "しまだグループ", existing: false, responses: 2 },
@@ -139,7 +139,7 @@ test("given 取り込んだアンケート / when 一覧・分析 / then 名前�
   assert.deepEqual(first.attendance, { total: 2, last365: 2, first: "2026-06-01" });
   assert.equal(first.needsReview, true);
   const a = await sr.analyzeResponses({ excludeDemo: false });
-  assert.deepEqual(a.summary, { responses: 5, named: 4, anonymous: 1, linked: 3, people: 3, needsReview: 4 });
+  assert.deepEqual(a.summary, { responses: 5, named: 4, anonymous: 1, linked: 3, people: 3, needsReview: 3 });
   const living = a.dimensions.find((d) => d.key === "living")!;
   assert.deepEqual(living.rows.map((r) => [r.label, r.responses, r.linked]), [["ひとり暮らし", 2, 1], ["家族などと一緒に暮らしている", 1, 1], ["未回答", 2, 1]]);
 });

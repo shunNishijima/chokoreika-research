@@ -34,12 +34,13 @@ test("given つながった回答 / when 一覧にする / then 参加者IDと�
   assert.equal(rows[1].link, "anonymous");
 });
 
-test("given 確認事項かメモがある回答 / when 一覧にする / then 要確認。人が消えた回答は unlinked", () => {
+test("given 未解決の確認事項かメモがある回答 / when 一覧にする / then 要確認（説明だけの確認事項は要確認にしない）。人が消えた回答は unlinked", () => {
   const rows = buildSurveyRows([
     resp(1, { reviewNote: "氏名の漢字は要確認。" }), resp(2, { issues: ["所属老人会の表記が未確認: x"] }), resp(3, {}),
-    resp(4, { participantId: null, link: "existing" }),
+    resp(4, { participantId: null, link: "existing" }), resp(5, { reviewNote: "氏名はみゆき名簿の表記に統一。" }),
   ], { events, participants, attendances });
-  assert.deepEqual(rows.map((r) => r.needsReview), [true, true, false, false]);
+  assert.deepEqual(rows.map((r) => r.needsReview), [true, true, false, false, false]);
+  assert.equal(rows[4].reviewNote, "氏名はみゆき名簿の表記に統一。"); // 確認事項はそのまま出す
   assert.equal(rows[3].link, "unlinked");
 });
 

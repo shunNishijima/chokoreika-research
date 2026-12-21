@@ -1,7 +1,7 @@
 // 紙アンケートの回答の取り込みの純粋関数のテスト（名前は架空のもの）
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ageGroupOf, parseSurveyTable, planSurveyImport, resolveClub, SURVEY_HEADERS, type SurveyExisting } from "./surveyImport.js";
+import { ageGroupOf, nameUncertain, parseSurveyTable, planSurveyImport, resolveClub, reviewNoteUnresolved, SURVEY_HEADERS, type SurveyExisting } from "./surveyImport.js";
 
 const TODAY = "2026-12-22";
 const HEAD = [...SURVEY_HEADERS];
@@ -187,4 +187,23 @@ test("given 前に取り込んだ回答 / when 確かめる / then 同じ回答�
   const p = plan([{ "原票参照": "しまだ 01" }, { "原票参照": "しまだ 02" }, { "原票参照": "" }], { previous: [{ surveyedOn: "2026-12-16", sourceRef: "しまだ 01" }, { surveyedOn: "2026-12-19", sourceRef: "しまだ 02" }] });
   assert.equal(p.sameAsBefore, 1);
   assert.equal(p.responses.length, 3);
+});
+
+test("given 確認事項 / when 名前の読み取りが要確認か調べる / then 名前と未解決の言葉が同じ文にあるときだけ。名簿に統一・一致は解決済み", () => {
+  for (const n of ["下の名前不明。老人会名も要確認。", "氏名の漢字は要確認。", "氏名が読めない。", "名前の判読が難しい。"]) assert.equal(nameUncertain(n), true, n);
+  for (const n of [
+    "精市と同一人物（名簿の精一に統一）。老人会名要確認。問2：初めて・4回目以上に印（訂正不明）。",
+    "氏名はみゆき名簿の表記に統一。", "名前は名簿表記に統一（原票はチヨ子）。", "名前はほうなん名簿と一致。",
+    "名前は名簿表記に統一。年齢の字形要確認。", "無記名。老人会名の字形要確認。", "", null,
+  ]) assert.equal(nameUncertain(n), false, String(n));
+});
+
+test("given 確認事項 / when 要確認の印を付けるか調べる / then 未解決の言葉（要確認・不明・読め・判読・跡・推定）があるときだけ。説明だけなら付けない", () => {
+  for (const n of [
+    "老人会名の字形要確認。", "問2：初めてと4回目以上の両方に記入あり（訂正意図不明）。", "性別欄は未回答。年齢の字形要確認。",
+    "問5：20と読めるが前に手書き文字あり。", "問2：初めての枠に薄い跡あり。明確な4回目以上を採用。", "所属の字形要確認（豊南と推定、ほうなん名簿に同名あり）。",
+  ]) assert.equal(reviewNoteUnresolved(n), true, n);
+  for (const n of ["氏名はみゆき名簿の表記に統一。", "名前は名簿表記に統一（原票はチヨ子）。", "性別は本人の回答「答えない」を保持。", "町名は未選択。丁目のみ記載。", "", null]) {
+    assert.equal(reviewNoteUnresolved(n), false, String(n));
+  }
 });
