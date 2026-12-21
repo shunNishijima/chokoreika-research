@@ -129,7 +129,7 @@ test("given 参加者 / when 参加者の一覧 / then ID の順で、名前を�
   addPerson(store, { code: "0001", name: "山田 花子", town: "A町" });
   const list = await admin.listParticipants({ excludeDemo: false });
   assert.deepEqual(list.map((p) => p.code), ["0001", "0002"]);
-  assert.deepEqual(Object.keys(list[0]).sort(), ["ageGroup", "birthYear", "club", "code", "consent", "createdAt", "gender", "id", "isTest", "livingAlone", "mobility", "town", "trigger"]);
+  assert.deepEqual(Object.keys(list[0]).sort(), ["ageGroup", "birthYear", "club", "code", "consent", "createdAt", "externalId", "gender", "id", "isTest", "livingAlone", "mobility", "town", "trigger"]);
   assert.equal(list[0].town, "A町");
   assert.equal(list[1].town, null);
   assert.ok(!JSON.stringify(list).includes("山田") && !JSON.stringify(list).includes("佐藤"));

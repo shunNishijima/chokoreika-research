@@ -184,9 +184,9 @@ test("given 参加者 / when participants.csv / then 名前のない許可した
   const { store, reports } = setup();
   await mixed(store);
   const ls = lines(await reports.exportCsv("participants.csv", { excludeDemo: false }));
-  assert.equal(ls[0], "code,consent,ageGroup,gender,town,club,trigger,livingAlone,mobility,birthYear,createdAt");
+  assert.equal(ls[0], "code,externalId,consent,ageGroup,gender,town,club,trigger,livingAlone,mobility,birthYear,createdAt");
   assert.deepEqual(ls.slice(1).map((l) => l.split(",")[0]), ["0001", "0002", "0003", "0004"]);
-  assert.equal(ls[1], `0001,true,,男性,豊中市,,,,,,${String(new Date("2026-12-01T00:00:00Z"))}`);
+  assert.equal(ls[1], `0001,,true,,男性,豊中市,,,,,,${String(new Date("2026-12-01T00:00:00Z"))}`);
   assert.ok(!ls.join("\n").includes("一郎") && !ls.join("\n").includes(DEMO_NAME_PREFIX));
 });
 

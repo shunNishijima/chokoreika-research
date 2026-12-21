@@ -5,6 +5,7 @@ import { NavLink, Navigate, Route, Routes } from "react-router";
 import { api, ApiError, getExcludeDemo, setExcludeDemo } from "../lib/api";
 import { Dashboard } from "./Dashboard";
 import { Events } from "./Events";
+import { Import } from "./Import";
 import { Participants } from "./Participants";
 import { Report } from "./Report";
 import { Settings } from "./Settings";
@@ -67,7 +68,7 @@ function Login() {
   );
 }
 
-const tabs = [["", "ダッシュボード"], ["report", "報告書"], ["events", "開催"], ["participants", "参加者"], ["survey", "アンケート"], ["settings", "設定"]] as const;
+const tabs = [["", "ダッシュボード"], ["report", "報告書"], ["events", "開催"], ["participants", "参加者"], ["import", "過去の記録"], ["survey", "アンケート"], ["settings", "設定"]] as const;
 
 function Shell({ email }: { email: string }) {
   const qc = useQueryClient();
@@ -106,6 +107,7 @@ function Shell({ email }: { email: string }) {
           <Route path="report" element={<Report />} />
           <Route path="events" element={<Events />} />
           <Route path="participants" element={<Participants />} />
+          <Route path="import" element={<Import />} />
           <Route path="survey" element={<Survey />} />
           <Route path="settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/admin" replace />} />

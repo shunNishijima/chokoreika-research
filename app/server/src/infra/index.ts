@@ -5,6 +5,7 @@ import { drizzleAttendanceRepository } from "./attendanceRepository.js";
 import { drizzleClubActivityRepository } from "./clubActivityRepository.js";
 import { drizzleDemoRepository } from "./demoRepository.js";
 import { drizzleEventRepository } from "./eventRepository.js";
+import { drizzleImportRepository } from "./importRepository.js";
 import { drizzleOptionRepository } from "./optionRepository.js";
 import { drizzleParticipantRepository } from "./participantRepository.js";
 import { drizzleQuestionRepository } from "./questionRepository.js";
@@ -21,6 +22,7 @@ export function createRepositories(db: Db) {
     attendances: drizzleAttendanceRepository(db),
     answers: drizzleAnswerRepository(db),
     demo: drizzleDemoRepository(db),
+    imports: drizzleImportRepository(db),
   };
 }
 export type Repositories = ReturnType<typeof createRepositories>;
