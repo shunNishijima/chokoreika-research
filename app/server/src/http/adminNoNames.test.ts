@@ -18,6 +18,13 @@ const req = async (path: string, method = "GET", body?: unknown, headers: Record
 };
 
 const NAME = "秘匿 花子";
+// 紙アンケートの表（登録済みの人と同じ名前・名前が要確認の人・新しい人）
+const SURVEY = [
+  ["氏名（問1）", "実施日", "参加先SC", "活動名", "確認事項"],
+  [NAME, "2026-12-19", "みゆき", "映画会", ""],
+  ["秘匿 次郎", "2026-12-19", "みゆき", "映画会", "氏名の漢字は要確認。"],
+  ["秘匿 三郎", "2026-12-19", "みゆき", "映画会", ""],
+];
 let eventId: number;
 let code: string;
 let attendanceId: number;
@@ -82,6 +89,13 @@ test("given 名前付きで受付した参加者とデモデータ / when 管理
     // 過去の記録の取り込み（表に名前があっても、確認・取り込み・履歴に名前を返さない）
     ["POST", "/api/admin/import", { fileName: "past.csv", table: [["日付", "名前"], ["2025/4/5", NAME], ["2025/4/6", "別人 太郎"]] }],
     ["POST", "/api/admin/import", { fileName: "past.csv", table: [["日付", "名前"], ["2025/4/5", NAME], ["2025/4/6", "別人 太郎"]], dryRun: false }],
+    // 紙アンケートの回答（表に名前があっても、確認・取り込み・一覧・分析・CSV・履歴に名前を返さない）
+    ["POST", "/api/admin/survey-import", { fileName: "survey.xlsx", table: SURVEY }],
+    ["POST", "/api/admin/survey-import", { fileName: "survey.xlsx", table: SURVEY, dryRun: false }],
+    ["GET", "/api/admin/survey-responses"],
+    ["GET", "/api/admin/survey-responses?demo=0"],
+    ["GET", "/api/admin/survey-analysis"],
+    ["GET", "/api/admin/export/survey_responses.csv"],
     ["GET", "/api/admin/imports"],
   ];
   // デモの出席一覧も、デモの参加者の名前を出さない
@@ -91,6 +105,7 @@ test("given 名前付きで受付した参加者とデモデータ / when 管理
     const r = await req(path, method, body);
     assert.equal(r.status < 400, true, `${method} ${path} -> ${r.status}`);
     assert.ok(!r.text.includes(NAME), `${method} ${path} に名前が含まれる`);
+    assert.ok(!r.text.includes("秘匿"), `${method} ${path} にアンケートの名前が含まれる`);
     assert.ok(!r.text.includes(DEMO_NAME_PREFIX), `${method} ${path} にデモの名前が含まれる`);
     if (!path.includes("/export/")) assert.ok(!participantLikeWithName(JSON.parse(r.text)), `${method} ${path} の参加者・出席に name がある`);
   }
