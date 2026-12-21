@@ -6,9 +6,10 @@ import { DEMO_CLUBS, DEMO_PLACE, generateDemo } from "../domain/demo.js";
 import { buildDashboard, nextCode, type Range } from "../domain/metrics.js";
 import { buildReport } from "../domain/report.js";
 import type {
-  AnswerRepository, AttendanceRepository, DemoFilter, DemoRepository, EventRepository, OptionRepository, ParticipantRepository, QuestionRepository,
+  AnswerRepository, AttendanceRepository, DemoFilter, DemoRepository, EventRepository, OptionRepository, ParticipantRepository, QuestionRepository, SurveyResponseRepository,
 } from "./ports.js";
 import type { SurveyUsecases } from "./survey.js";
+import { loadSurveyRows } from "./surveyResponses.js";
 
 // CSV 出力で出す列（許可リスト。参加者の名前の列はどれにも入れない）
 export const CSV_COLUMNS = {
@@ -16,6 +17,12 @@ export const CSV_COLUMNS = {
   "attendances.csv": ["date", "kind", "code", "role", "checkedInAt", "checkedOutAt", "moodBefore", "moodAfter"],
   "answers.csv": ["code", "question", "value", "answeredAt"],
   "events.csv": ["id", "date", "kind", "place", "host", "nextDate"],
+  // 紙アンケートの回答（1行 = 1回答。名前は含めない。参加者ID と記録上の参加回数つき）
+  "survey_responses.csv": [
+    "surveyedOn", "sc", "activity", "eventDate", "eventKind", "eventHost", "code", "link", "visitCount", "reasons", "reasonOther", "minutes", "mobilityToday", "mobilityUsual",
+    "age", "ageNote", "gender", "town", "chome", "living", "memberStatus", "clubRaw", "club", "outing", "sourceRef", "reviewNote", "issues", "filled", "needsReview",
+    "attendanceTotal", "attendanceLast365", "firstAttendance",
+  ],
 } as const;
 export type CsvName = keyof typeof CSV_COLUMNS;
 const isCsvName = (name: string): name is CsvName => Object.hasOwn(CSV_COLUMNS, name);
@@ -33,6 +40,7 @@ export type AdminReportsDeps = {
   answers: AnswerRepository;
   demo: DemoRepository;
   options: OptionRepository;
+  surveyResponses: SurveyResponseRepository;
   survey: SurveyUsecases;
   // 会の受付トークンを作る（実装は infra/crypto.ts の randomToken）
   newToken: () => string;
@@ -99,6 +107,10 @@ export function createAdminReportsUsecases(deps: AdminReportsDeps) {
       case "attendances.csv": return attendances.exportRows(filter);
       case "answers.csv": return answers.exportRows(filter); // 追加した質問への回答（名前は含めない）
       case "events.csv": return (await events.list(filter)).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+      case "survey_responses.csv": return (await loadSurveyRows(deps, filter)).map(({ event, attendance, reasons, issues, filled, ...r }) => ({
+        ...r, eventDate: event?.date, eventKind: event?.kind, eventHost: event?.host, reasons: reasons?.join("・"), issues: issues.join(" / "),
+        filled: Object.entries(filled).map(([k, v]) => `${k}=${v}`).join(" / "), attendanceTotal: attendance?.total, attendanceLast365: attendance?.last365, firstAttendance: attendance?.first,
+      }));
     }
   }
 

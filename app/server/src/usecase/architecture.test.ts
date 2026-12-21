@@ -22,7 +22,7 @@ test("given usecase のファイル / when import を調べる / then hono・dri
 test("given http のファイル（テストを除く） / when import を調べる / then drizzle とスキーマ・DB・infra・node:crypto を import しない", () => {
   const files = readdirSync(path.join(src, "http")).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
   // ルートのファイルがあり、import を読み取れている（hono を import している）ことも確かめる
-  for (const f of ["app.ts", "kiosk.ts", "adminRecords.ts", "adminReports.ts", "adminImport.ts"]) {
+  for (const f of ["app.ts", "kiosk.ts", "adminRecords.ts", "adminReports.ts", "adminImport.ts", "surveyResponses.ts"]) {
     assert.ok(files.includes(f), `http/${f} がない`);
     assert.ok(importsOf(`http/${f}`).includes("hono"), `http/${f} の import を読み取れない`);
   }

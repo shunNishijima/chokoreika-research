@@ -1,5 +1,5 @@
 // HTTP API。受付（iPad）用は http/kiosk.ts、管理の登録系は http/adminRecords.ts、管理の集計系は http/adminReports.ts、
-// 過去の記録の取り込みは http/adminImport.ts。
+// 過去の記録の取り込みは http/adminImport.ts、紙アンケートの回答は http/surveyResponses.ts。
 // ここでは管理の認証と、ルートの組み合わせだけを行う。usecase は src/compose.ts で組み立てて渡す。
 import { Hono, type Context } from "hono";
 import { z } from "zod";
@@ -9,10 +9,12 @@ import type { AdminReportsUsecases } from "../usecase/adminReports.js";
 import type { AdminSurveyUsecases } from "../usecase/adminSurvey.js";
 import type { KioskUsecases } from "../usecase/kiosk.js";
 import type { KioskDeviceUsecases } from "../usecase/kioskDevice.js";
+import type { SurveyResponsesUsecases } from "../usecase/surveyResponses.js";
 import { adminImportRoutes } from "./adminImport.js";
 import { adminRecordsRoutes } from "./adminRecords.js";
 import { adminReportsRoutes } from "./adminReports.js";
 import { kioskRoutes } from "./kiosk.js";
+import { surveyResponsesRoutes } from "./surveyResponses.js";
 
 export type AdminAuthenticator = (c: Context) => Promise<string | null>;
 export type HttpDeps = {
@@ -24,9 +26,10 @@ export type HttpDeps = {
   adminSurvey: AdminSurveyUsecases;
   adminReports: AdminReportsUsecases;
   adminImport: AdminImportUsecases;
+  surveyResponses: SurveyResponsesUsecases;
 };
 
-export function createHttpApp({ sessionSecret, authenticateAdmin, kiosk, kioskDevice, adminEvents, adminSurvey, adminReports, adminImport }: HttpDeps) {
+export function createHttpApp({ sessionSecret, authenticateAdmin, kiosk, kioskDevice, adminEvents, adminSurvey, adminReports, adminImport, surveyResponses }: HttpDeps) {
   const app = new Hono();
 
   app.get("/api/health", (c) => c.json({ ok: true }));
@@ -57,6 +60,7 @@ export function createHttpApp({ sessionSecret, authenticateAdmin, kiosk, kioskDe
   adminApi.route("/", adminRecordsRoutes({ adminEvents, adminSurvey }));
   adminApi.route("/", adminReportsRoutes({ adminReports }));
   adminApi.route("/", adminImportRoutes({ adminImport }));
+  adminApi.route("/", surveyResponsesRoutes({ surveyResponses }));
 
   app.route("/api/admin", adminApi);
   return app;

@@ -38,7 +38,7 @@ after(async () => close());
 
 test("given 管理者でない / when アンケートの API / then 401", async () => {
   for (const [m, p] of [["POST", "/api/admin/survey-import"], ["GET", "/api/admin/survey-responses"], ["GET", "/api/admin/survey-analysis"]]) {
-    assert.equal((await req(p, m, { table: TABLE }, open)).status, 401, `${m} ${p}`);
+    assert.equal((await req(p, m, m === "GET" ? undefined : { table: TABLE }, open)).status, 401, `${m} ${p}`);
   }
 });
 
@@ -82,7 +82,7 @@ test("given アンケートの表 / when 確かめる → 取り込む → 一�
   assert.deepEqual(ana.body.summary, { responses: 2, named: 1, anonymous: 1, linked: 1, people: 1, needsReview: 0 });
   const csv = await req("/api/admin/export/survey_responses.csv");
   assert.equal(csv.status, 200);
-  assert.match(csv.text, /^﻿surveyedOn,sc,/);
+  assert.match(csv.text, /^surveyedOn,sc,/); // 先頭の BOM は res.text() が除く
   assert.equal(csv.text.split("\n").length, 3);
   const imports = (await req("/api/admin/imports")).body;
   assert.deepEqual([imports[0].kind, imports[0].responses], ["survey", 2]);
