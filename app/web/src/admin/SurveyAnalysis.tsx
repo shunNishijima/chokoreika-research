@@ -48,7 +48,7 @@ export function SurveyAnalysis() {
             <h2 className="text-xl font-bold mb-1">区分ごとの参加</h2>
             <p className="text-ink-soft mb-4 text-sm">
               「参加回数（記録）」は、人につながった回答だけで数えた出席の件数の平均です（全期間と、回答日までの1年）。
-              「自己申告」はアンケートの問2の答えの内訳です。回答の数が少ないので、目安として見てください。
+              「自己申告」はアンケートの問2の答えの内訳です（{a.visitLabels.join("／")} の人数）。回答の数が少ないので、目安として見てください。
             </p>
             <div className="grid gap-6 xl:grid-cols-2">
               {a.dimensions.map((d) => (
@@ -56,7 +56,7 @@ export function SurveyAnalysis() {
                   <h3 className="font-bold mb-1">{d.title}</h3>
                   <div className="overflow-x-auto">
                     <table className={tableCls}>
-                      <thead className="text-ink-soft"><tr><th>区分</th><th>回答</th><th>つながった</th><th>参加回数（記録）</th><th>うち1年</th><th>自己申告（{a.visitLabels.join("／")}）</th></tr></thead>
+                      <thead className="text-ink-soft"><tr><th>区分</th><th>回答</th><th>つながった</th><th>参加回数（記録）</th><th>うち1年</th><th>自己申告</th></tr></thead>
                       <tbody>{d.rows.map((r) => (
                         <tr key={r.label} className="border-t border-line">
                           <td className="font-bold min-w-28">{r.label}</td>
