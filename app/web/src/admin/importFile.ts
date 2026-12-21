@@ -116,7 +116,8 @@ export type ImportSummary = {
   error?: string;
 };
 // GET /api/admin/imports の行
-export type ImportHistoryRow = { id: number; fileName: string; admin: string; events: number; participants: number; attendances: number; createdAt: string };
+// kind は records（過去の出席の記録）か survey（紙アンケートの回答）
+export type ImportHistoryRow = { id: number; fileName: string; admin: string; kind?: string; events: number; participants: number; attendances: number; responses?: number; createdAt: string };
 
 const EMPTY_SUMMARY: ImportSummary = {
   rows: 0, errorCount: 0, errors: [], unknownColumns: [], events: [], newPeople: 0, linkedById: 0, linkedByExternalId: 0, linkedByName: 0, attendances: 0, duplicates: 0,

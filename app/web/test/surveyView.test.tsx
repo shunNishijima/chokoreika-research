@@ -1,7 +1,7 @@
 // アンケート分析タブの純粋ロジック（シートの選び方・つながり方の表示・平均の表示・主な答え）
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { attendanceText, avgText, keyAnswers, LINK_LABEL, linkText, surveySheetIndex } from "../src/admin/surveyAnalysis";
+import { attendanceText, avgText, keyAnswers, LINK_LABEL, linkText, surveySheetIndex } from "../src/admin/surveyView";
 
 test("given ブックのシート / when 取り込むシートを選ぶ / then 「回答データ」があればそれ、なければ最初", () => {
   assert.equal(surveySheetIndex([{ name: "項目定義" }, { name: "回答データ" }]), 1);

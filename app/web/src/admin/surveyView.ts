@@ -1,4 +1,4 @@
-// アンケート分析タブの純粋ロジック（表示の整形）。画面は SurveyAnalysis.tsx。名前は API が返さないので扱わない。
+// アンケート分析タブの純粋ロジック（表示の整形）。画面は SurveyAnalysis.tsx（ファイル名の大文字・小文字だけが違うと Windows でぶつかるので surveyView.ts）。名前は API が返さないので扱わない。
 
 export type SurveyLink = "existing" | "new" | "anonymous" | "unlinked";
 export const LINK_LABEL: Record<SurveyLink, string> = { existing: "登録済みの人", new: "新しく登録", anonymous: "無記名", unlinked: "つなげていない" };
@@ -12,6 +12,9 @@ export function linkText(r: { link: SurveyLink; code: string | null }): string {
   const label = LINK_LABEL[r.link] ?? r.link;
   return r.code && (r.link === "existing" || r.link === "new") ? `${label}（${r.code}）` : label;
 }
+
+// 空欄を埋めた参加者の項目の表示名
+export const FILL_LABEL: Record<string, string> = { gender: "性別", ageGroup: "年代", livingAlone: "一人暮らし", mobility: "来かた", club: "老人会" };
 
 export const avgText = (n: number | null) => (n === null ? "—" : `${n.toFixed(1)}回`);
 
