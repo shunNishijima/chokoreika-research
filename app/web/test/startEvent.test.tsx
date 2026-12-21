@@ -6,7 +6,7 @@ import { create, type ReactTestInstance, type ReactTestRenderer } from "react-te
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StartEvent } from "../src/kiosk/Kiosk";
 import { jpDate } from "../src/lib/api";
-import { START_STEPS, dateKind, stepNumber, tokyoToday } from "../src/kiosk/startEvent";
+import { START_STEPS, dateKind, digitsOnly, stepNumber, tokyoToday, typedDateMessage, typedEventDate } from "../src/kiosk/startEvent";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -30,6 +30,47 @@ test("given 手順 / when 番号 / then 老人会1・活動2・日付3、全体�
   assert.equal(stepNumber("kind"), 2);
   assert.equal(stepNumber("typingKind"), 2);
   assert.equal(stepNumber("date"), 3);
+});
+
+test("given 全角・半角の数字 / when 数字だけにする / then 半角の数字だけが残り、桁数で切る", () => {
+  assert.equal(digitsOnly("１２", 2), "12");
+  assert.equal(digitsOnly("2０26", 4), "2026");
+  assert.equal(digitsOnly("1a月-", 2), "1");
+  assert.equal(digitsOnly("123", 2), "12");
+  assert.equal(digitsOnly("", 2), "");
+});
+
+test("given 年・月・日 / when 日付を作る / then YYYY-MM-DD", () => {
+  assert.deepEqual(typedEventDate("2026", "10", "4", "2026-12-16"), { ok: true, date: "2026-10-04" });
+  assert.deepEqual(typedEventDate("２０２６", "１", "０５", "2026-12-16"), { ok: true, date: "2026-01-05" });
+  assert.deepEqual(typedEventDate("2024", "2", "29", "2026-12-16"), { ok: true, date: "2024-02-29" });
+});
+
+test("given 月か日が空 / when 日付を作る / then まだ（incomplete）", () => {
+  assert.deepEqual(typedEventDate("2026", "", "", "2026-12-16"), { ok: false, error: "incomplete" });
+  assert.deepEqual(typedEventDate("2026", "10", "", "2026-12-16"), { ok: false, error: "incomplete" });
+  assert.deepEqual(typedEventDate("", "10", "4", "2026-12-16"), { ok: false, error: "incomplete" });
+  assert.deepEqual(typedEventDate("202", "10", "4", "2026-12-16"), { ok: false, error: "incomplete" });
+});
+
+test("given 2月30日・13月・0日 / when 日付を作る / then その日付はない（not-a-date）", () => {
+  for (const [m, d] of [["2", "30"], ["13", "1"], ["0", "10"], ["4", "31"], ["10", "0"]]) {
+    assert.deepEqual(typedEventDate("2026", m, d, "2026-12-16"), { ok: false, error: "not-a-date" }, `${m}/${d}`);
+  }
+  assert.deepEqual(typedEventDate("2025", "2", "29", "2026-12-16"), { ok: false, error: "not-a-date" });
+});
+
+test("given 2000年より前・366日後 / when 日付を作る / then 範囲外（out-of-range）。365日後は使える", () => {
+  assert.deepEqual(typedEventDate("1999", "12", "31", "2026-12-16"), { ok: false, error: "out-of-range" });
+  assert.deepEqual(typedEventDate("2000", "1", "1", "2026-12-16"), { ok: true, date: "2000-01-01" });
+  assert.deepEqual(typedEventDate("2027", "12", "16", "2026-12-16"), { ok: true, date: "2027-12-16" });
+  assert.deepEqual(typedEventDate("2027", "12", "17", "2026-12-16"), { ok: false, error: "out-of-range" });
+});
+
+test("given エラーの種類 / when 知らせる言葉 / then その日付はありません・選べるのは…", () => {
+  assert.equal(typedDateMessage("incomplete"), "");
+  assert.equal(typedDateMessage("not-a-date"), "その日付はありません");
+  assert.equal(typedDateMessage("out-of-range"), "選べるのは2000年1月1日から1年先までです");
 });
 
 // ---------- 画面: いつの会ですか？ ----------
