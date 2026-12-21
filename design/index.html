@@ -197,7 +197,7 @@ flowchart TD
       <tbody>
         <tr><td data-l="方式"><b>端末 Cookie</b></td><td data-l="誰が">受付の iPad</td><td data-l="中身">受付の合言葉を一度入れると、署名付き Cookie（180日）を渡す。合言葉を変えると古い端末は使えなくなる。5回まちがえるとその接続元は5分待ち</td></tr>
         <tr><td data-l="方式"><b>受付トークン</b></td><td data-l="誰が">QR から開いた端末</td><td data-l="中身">会ごとのランダムな文字列。管理画面「開催」の QR（<code>/kiosk?e=会ID&amp;t=トークン</code>）で開くと、その会だけ受付できる（<code>x-kiosk-token</code> ヘッダー）</td></tr>
-        <tr><td data-l="方式"><b>試用モード</b></td><td data-l="誰が">全員</td><td data-l="中身">環境変数 <code>ADMIN_AUTH=none</code>。管理画面がログインなしになり、受付も端末登録なしで使え、受付画面からその日の会を作れる</td></tr>
+        <tr><td data-l="方式"><b>試用モード</b></td><td data-l="誰が">全員</td><td data-l="中身">環境変数 <code>ADMIN_AUTH=none</code>。管理画面がログインなしになり、受付も端末登録なしで使え、受付画面から会を作れる（日付は今日か、運営が選んだ別の日）</td></tr>
         <tr><td data-l="方式"><b>Google ログイン</b></td><td data-l="誰が">運営</td><td data-l="中身">Google の ID トークンを検証し、許可リスト（<code>ADMIN_EMAILS</code>）のメールだけ署名付き Cookie（8時間）を渡す。OAuth クライアント ID は <code>GOOGLE_CLIENT_ID</code></td></tr>
       </tbody>
     </table></div>
@@ -209,7 +209,7 @@ flowchart TD
         <tr><td data-l="パス"><code>POST /api/kiosk/device</code></td><td data-l="何を">合言葉を確かめて端末を登録</td><td data-l="認証">合言葉</td></tr>
         <tr><td data-l="パス"><code>GET /api/kiosk/clubs</code></td><td data-l="何を">老人会の一覧</td><td data-l="認証">端末 Cookie（試用モードは不要）</td></tr>
         <tr><td data-l="パス"><code>GET /api/kiosk/events?club=</code></td><td data-l="何を">その老人会の直近60日の会</td><td data-l="認証">端末 Cookie（試用モードは不要）</td></tr>
-        <tr><td data-l="パス"><code>POST /api/kiosk/events</code></td><td data-l="何を">今日の会を始める（同じ日・老人会・種類なら同じ会を返す）</td><td data-l="認証">試用モードのときだけ使える</td></tr>
+        <tr><td data-l="パス"><code>POST /api/kiosk/events</code></td><td data-l="何を">会を始める（同じ日・老人会・種類なら同じ会を返す）。<code>date</code>（YYYY-MM-DD）で日付を選べる。省略すると今日（Asia/Tokyo。ネコ受付は送らない）。ありえない日付・2000-01-01 より前・今日から365日より後は 400</td><td data-l="認証">試用モードのときだけ使える</td></tr>
         <tr><td data-l="パス"><code>GET /api/kiosk/events/:id/session</code></td><td data-l="何を">会の情報と選択肢</td><td data-l="認証">端末 Cookie か受付トークン</td></tr>
         <tr><td data-l="パス"><code>POST /api/kiosk/events/:id/register</code></td><td data-l="何を">はじめての人を登録して出席にする（ID を返す）</td><td data-l="認証">同上</td></tr>
         <tr><td data-l="パス"><code>POST /api/kiosk/events/:id/checkin</code></td><td data-l="何を">ID で受付（結果: ok / already / unknown）</td><td data-l="認証">同上</td></tr>
@@ -277,7 +277,7 @@ flowchart TD
     <ul class="small">
       <li><b>ID が 5桁になる問題:</b> ID は「今ある最大の番号 + 1」を 4桁にゼロ埋めして作る（同時登録でぶつかったら最大5回取り直す）。9999人を超えると 10000 のような 5桁になるが、受付の ID 入力は 1〜4桁しか受け付けないため、その人は ID で受付・退出できない。また番号の最大値を文字列として比べているため、5桁が混ざると次の番号が正しく作れないおそれがある</li>
       <li><b>ネコ受付の退出では帰りの気分を取らない:</b> 退出の API に気分を送らないため、帰るときの気分は空になる。気分の変化（来たとき → 帰るとき）は標準の受付で退出した人だけで計算される</li>
-      <li><b>試用モードでは受付も端末登録が要らない:</b> <code>ADMIN_AUTH=none</code> にすると管理画面だけでなく受付も合言葉なしで使え、<code>POST /api/kiosk/events</code> で誰でもその日の会を作れる（入力した老人会名は選択肢にも加わる）</li>
+      <li><b>試用モードでは受付も端末登録が要らない:</b> <code>ADMIN_AUTH=none</code> にすると管理画面だけでなく受付も合言葉なしで使え、<code>POST /api/kiosk/events</code> で誰でも会を作れる（今日以外の日付も選べる）（入力した老人会名は選択肢にも加わる）</li>
       <li><b>参加者 CSV に生まれ年が入る:</b> CSV に名前は含めないが、生まれ年は含む（年代・性別・市町村・老人会なども入る）。外に渡すときは注意</li>
       <li><b>報告書で隠さない数字がある:</b> 月ごとの表・会の種類/主催ごとの表・気分の分布は、外部共有モードでも5人未満を隠さない（<a href="#report">2.</a>）</li>
       <li><b>合言葉の入力失敗の制限はサーバーのメモリ上:</b> 5回まちがえると5分待ちになるが、記録はインスタンスごとのメモリにあり、再起動や別インスタンスでは数え直しになる</li>
