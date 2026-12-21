@@ -108,13 +108,17 @@ export function parseSurveyTable(table: string[][], today: string): { rows: Surv
 // 参加先SC → 会の主催の老人会（ユーザーが確認した対応。過去の記録の取り込みと同じ）。ほかは書いたとおり
 export const SC_HOSTS: Record<string, string> = { しまだ: "しまだグループ", みゆき: "みゆき会" };
 // 所属老人会の書き方のうち、同じ会と確認できたもの（ユーザーが確認した分だけ。増やすときはユーザーに確かめる）
-export const CLUB_ALIASES: Record<string, string> = { みゆき: "みゆき会", みゆき会: "みゆき会" };
+// 運営に確認できた書き方（#29）。参加者の「老人会」は SC の名前でそろえているので、しまだに参加する会は しまだグループ にする
+export const CLUB_ALIASES: Record<string, string> = {
+  みゆき: "みゆき会", みゆき会: "みゆき会",
+  豊南: "ほうなん",
+  島田栄寿会: "しまだグループ", のぞみ会: "しまだグループ",
+};
 
-// 所属老人会を確かめる。known（設定の老人会の一覧・会の主催の名前）とそのまま同じか、確認済みの書き方ならその名前。ほかは null
+// 所属老人会を確かめる。確認済みの書き方ならその名前（先に見る）、known（設定の老人会の一覧・会の主催の名前）とそのまま同じならその名前。ほかは null
 export function resolveClub(raw: string | null, known: readonly string[]): string | null {
   if (!raw) return null;
-  if (known.includes(raw)) return raw;
-  return CLUB_ALIASES[raw] ?? null;
+  return CLUB_ALIASES[raw] ?? (known.includes(raw) ? raw : null);
 }
 
 // 年齢 → 受付の年代（CHOICES.ageGroup）
