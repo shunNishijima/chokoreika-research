@@ -86,7 +86,8 @@ export function Survey() {
       </div>
       <p className="text-ink-soft">受付（iPad）の「はじめての方」で聞く質問です。上から順に1画面1問で出ます。最初に必ず「記録の同意」を聞き、同意しない人には以下の質問をしません。</p>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_26rem] items-start">
+      {/* スマホ（768px 未満）は列の幅を画面に合わせる（省略表示の題名で広がらないように） */}
+      <div className="grid gap-6 max-md:grid-cols-1 lg:grid-cols-[minmax(0,1fr)_26rem] items-start">
         <section className="rounded-2xl bg-card border border-line p-2">
           <div className="flex items-center gap-3 rounded-xl px-3 py-3 bg-paper">
             <span className="w-8 text-center font-bold text-ink-soft">1</span>

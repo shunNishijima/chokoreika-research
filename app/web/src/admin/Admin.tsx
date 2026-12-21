@@ -78,9 +78,10 @@ function Shell({ email }: { email: string }) {
   return (
     <div className="min-h-full">
       <header className="no-print bg-card border-b border-line sticky top-0 z-20">
-        <div className="max-w-7xl mx-auto px-6 flex items-center gap-6 h-16">
+        {/* スマホ（768px 未満）はタブを2行目にして横にスクロールで選ぶ。md: 以上は1行 */}
+        <div className="max-w-7xl mx-auto px-6 flex items-center gap-6 h-16 max-md:flex-wrap max-md:h-auto max-md:px-4 max-md:pt-2 max-md:gap-x-3 max-md:gap-y-1">
           <span className="font-bold text-lg whitespace-nowrap">朝ご飯会 管理</span>
-          <nav className="flex gap-1 overflow-x-auto">
+          <nav className="flex gap-1 overflow-x-auto max-md:order-last max-md:w-full max-md:pb-2">
             {tabs.map(([to, label]) => (
               <NavLink key={to} to={`/admin/${to}`} end
                 className={({ isActive }) => `px-4 py-2 rounded-xl text-base font-bold whitespace-nowrap ${isActive ? "bg-navy text-white" : "text-ink hover:bg-paper"}`}>{label}</NavLink>
@@ -101,7 +102,7 @@ function Shell({ email }: { email: string }) {
           </p>
         )}
       </header>
-      <div className="max-w-7xl mx-auto px-6 py-8">
+      <div className="max-w-7xl mx-auto px-4 py-6 md:px-6 md:py-8">
         <Routes>
           <Route index element={<Dashboard />} />
           <Route path="report" element={<Report />} />

@@ -9,9 +9,10 @@ export const MOODS = [
   { v: 1, label: "しんどい", color: "#7d8899", mouth: "M8.5 17c1-1.4 2.2-2.1 3.5-2.1s2.5.7 3.5 2.1", eyes: "tired" },
 ] as const;
 
-function Face({ m, size = 120 }: { m: (typeof MOODS)[number]; size?: number }) {
+// スマホ（768px 未満）は 64px、md: 以上は 120px
+function Face({ m }: { m: (typeof MOODS)[number] }) {
   return (
-    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
+    <svg viewBox="0 0 24 24" width={120} height={120} className="max-md:w-16 max-md:h-16" aria-hidden="true">
       <circle cx="12" cy="12" r="10.5" fill={m.color} />
       {m.eyes === "happy" && <g stroke="#3a2a00" strokeWidth="1.4" fill="none" strokeLinecap="round"><path d="M7.3 10.2c.6-.9 1.8-.9 2.4 0" /><path d="M14.3 10.2c.6-.9 1.8-.9 2.4 0" /></g>}
       {m.eyes === "dot" && <g fill="#2b2b2b"><circle cx="8.6" cy="10" r="1.15" /><circle cx="15.4" cy="10" r="1.15" /></g>}
@@ -31,15 +32,16 @@ export function MoodPicker({ title, onPick }: { title: string; onPick: (v: numbe
   };
   const chosen = MOODS.find((m) => m.v === picked);
   return (
+    // スマホは縦1列（表情の右に言葉）で1画面に収める。md: 以上は横に並べる
     <div className="text-center">
-      <h2 className="text-5xl font-bold mb-10">{title}</h2>
-      <div className="flex flex-wrap justify-center gap-6">
+      <h2 className="text-2xl md:text-5xl font-bold mb-4 md:mb-10">{title}</h2>
+      <div className="flex max-md:flex-col flex-wrap justify-center gap-2 md:gap-6 max-md:max-w-sm max-md:mx-auto">
         {MOODS.map((m, i) => {
           const on = picked === m.v;
           const off = picked !== null && !on;
           return (
             <button key={m.v} onClick={() => choose(m.v)} aria-pressed={on}
-              className={`relative flex flex-col items-center gap-3 rounded-3xl px-4 pt-5 pb-4 w-44 transition-all duration-500 ${on ? "bg-card shadow-xl scale-110" : "bg-card/70"} ${off ? "opacity-25 scale-90" : ""}`}>
+              className={`relative flex max-md:flex-row md:flex-col items-center gap-4 md:gap-3 rounded-3xl px-4 max-md:py-1 md:pt-5 md:pb-4 max-md:w-full md:w-44 transition-all duration-500 ${on ? "bg-card shadow-xl max-md:scale-105 md:scale-110" : "bg-card/70"} ${off ? "opacity-25 scale-90" : ""}`}>
               <span className={on ? "mood-chosen" : "mood-bob"} style={{ animationDelay: `${i * 140}ms` }}><Face m={m} /></span>
               <span className="text-2xl font-bold leading-tight">{m.label}</span>
               {on && <span className="burst" aria-hidden="true">{Array.from({ length: 10 }, (_, k) => <i key={k} style={{ ["--a" as string]: `${k * 36}deg`, background: m.color }} />)}</span>}
@@ -47,7 +49,7 @@ export function MoodPicker({ title, onPick }: { title: string; onPick: (v: numbe
           );
         })}
       </div>
-      <p className="text-3xl font-bold mt-10 h-10" aria-live="polite">{chosen ? "教えてくれて、ありがとう！" : ""}</p>
+      <p className="text-2xl md:text-3xl font-bold mt-4 md:mt-10 h-10" aria-live="polite">{chosen ? "教えてくれて、ありがとう！" : ""}</p>
     </div>
   );
 }
