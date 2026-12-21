@@ -1,0 +1,67 @@
+# TASKS: 過去の記録（Excel・CSV）を管理画面から取り込めるようにする
+
+[GAP.md](./GAP.md) の「このPR」から導いたタスク。実装順に並べ、上から TDD（Red → Green → Refactor）で進める。
+
+- 1タスク = Red → Green → Refactor 1周で終わる大きさにする。
+- 終わったらチェックを付けてコミットする。
+
+- [x] **1. domain: 表の読み取り・日付・行の検査・取り込み先の決め方**
+  - 先に書くテスト: `app/server/src/domain/importer.test.ts` の「いろいろな日付の書き方を YYYY-MM-DD にする」「見出しの別名と知らない列」「おかしな値は行番号つきで理由を返す」「同じ名前の行・IDの行・名前なしの行を同じ人と同じ会にまとめる」「ない参加者ID・同じ名前が既存に2人はエラーで、メッセージに名前を入れない」「同意「いいえ」の行がある人は同意なし」
+  - 実装: `app/server/src/domain/importer.ts`
+  - 完了条件: `npm test -w server` が通る
+- [x] **2. DB: imports 表と import_id**
+  - 先に書くテスト: なし（3・4 のテストで使う）
+  - 実装: `app/server/src/db/schema.ts`、`npm run db:generate -w server` で `drizzle/0006_*.sql` と `meta/`
+  - 完了条件: `npm run typecheck`・`npm test -w server` が通る
+- [x] **3. usecase: 確認・取り込み・履歴・取り消し**
+  - 先に書くテスト: `app/server/src/usecase/adminImport.test.ts` の「日付の列がない・記録の行がない」「確認は数と直すところを返し、何も保存しない」「直すところがあれば取り込まない」「取り込むと会・人・出席を 10:00（Asia/Tokyo）で作り、既存の会・人にまとめ、同意なしの人は属性を保存しない」「デモ・テストの会や人にはまとめない」「既にある出席は入れずに数える」「取り消すとその取り込みの出席と、ほかに記録のない会・人が消え、受付の記録は残る」
+  - 実装: `app/server/src/usecase/ports.ts`（`ImportRepository` と型）、`memory.fake.ts`、`app/server/src/usecase/adminImport.ts`
+  - 完了条件: `npm test -w server` が通る
+- [x] **4. infra・http・組み立て**
+  - 先に書くテスト: `app/server/src/http/import.test.ts`（管理者でなければ 401、日付の列がない表は 400、直すところがあれば入れない、確認 → 取り込み → 集計 → もう一度 → 取り消し、受付の記録は残る）、`app/server/src/http/adminNoNames.test.ts` に取り込みの API を足す、`app/server/src/usecase/architecture.test.ts` に `http/adminImport.ts` を足す
+  - 実装: `app/server/src/infra/importRepository.ts`、`infra/index.ts`、`app/server/src/http/adminImport.ts`、`http/app.ts`、`compose.ts`
+  - 完了条件: `npm run typecheck`・`npm test` が通る
+- [x] **5. web: ファイルの読み取り（純粋ロジック）**
+  - 先に書くテスト: `app/web/test/importFile.test.tsx` の「CSV の引用符・カンマ・改行・CRLF」「UTF-8 と Shift_JIS と BOM」「Excel のセル（日付・数・空）を文字にし、記録のないシートを除く」「ひな形は BOM 付きの見出し行」「期間の表示」
+  - 実装: `app/web/src/admin/importFile.ts`、`app/web/package.json`（`read-excel-file`）
+  - 完了条件: `npm test -w web` が通る
+- [x] **6. web: 「過去の記録」タブ**
+  - 先に書くテスト: なし（表示とイベントだけ。ロジックは 5 でテスト済み）
+  - 実装: `app/web/src/admin/Import.tsx`、`app/web/src/admin/Admin.tsx`
+  - 完了条件: `npm run typecheck`・`npm run build` が通り、受付の画面のチャンクに `read-excel-file` が入らない
+- [x] **7. 設計ノート・使い方**
+  - 先に書くテスト: なし
+  - 実装: `index.html`（管理画面のタブ・データ設計・使い方のタブ）、`design/index.html`（管理 API）
+  - 完了条件: 取り込みのタブ・`imports` 表・API が書かれている
+- [x] **8. 全体の確認**
+  - 先に書くテスト: なし
+  - 実装: `app/` で `npm run typecheck`・`npm test`・`npm run build`
+  - 完了条件: すべて通る
+- [x] **9. domain: 仮会員ID と性別の書き方**
+  - 先に書くテスト: `app/server/src/domain/importer.test.ts` の「仮会員IDの見出しの別名と全角の英数字」「性別の男・女・不明を読む」「参加者ID → 仮会員ID → 名前 の順で決め、同じ仮会員IDは名前が違っても同じ人、仮会員IDのある行は名前でまとめない」「デモ・テストの人の仮会員IDはエラー」
+  - 実装: `app/server/src/domain/importer.ts`
+  - 完了条件: `npm test -w server` が通る
+- [x] **10. DB: participants.external_id**
+  - 先に書くテスト: なし（11・12 のテストで使う）
+  - 実装: `app/server/src/db/schema.ts`、`npm run db:generate -w server -- --name participant_external_id`
+  - 完了条件: `npm run typecheck`・`npm test -w server` が通る
+- [x] **11. usecase・infra・http: 仮会員IDの保存と、一覧・CSV**
+  - 先に書くテスト: `app/server/src/usecase/adminImport.test.ts` の「仮会員IDで取り込むと保存され、もう一度取り込むと同じ人にまとまる。同意なしでも仮会員IDは残る」、`app/server/src/domain/adminView.test.ts`・`app/server/src/usecase/adminReports.test.ts`（participants.csv の見出し）、`app/server/src/http/import.test.ts` の「仮会員IDのある表をもう一度取り込むと新しい参加者はできない」
+  - 実装: `ports.ts`（`ParticipantDetail.externalId`・`NewImport` の people）、`memory.fake.ts`、`adminImport.ts`（`linkedByExternalId`）、`infra/importRepository.ts`、`domain/adminView.ts`、`usecase/adminReports.ts`
+  - 完了条件: `npm test -w server` が通る
+- [x] **12. web: ひな形・列の書き方・確認の表示・参加者タブ**
+  - 先に書くテスト: `app/web/test/importFile.test.tsx` の「ひな形は参加者ID の次に仮会員ID」
+  - 実装: `app/web/src/admin/importFile.ts`、`Import.tsx`、`Participants.tsx`
+  - 完了条件: `npm test -w web`・`npm run typecheck`・`npm run build` が通る
+- [x] **13. 設計ノートと全体の確認**
+  - 先に書くテスト: なし
+  - 実装: `index.html`・`design/index.html` に仮会員IDを書く。`app/` で `npm run typecheck`・`npm test`・`npm run build`
+  - 完了条件: すべて通る
+- [x] **14. web: 取り込んだあとに確かめ直すと新しい結果を出し、同じファイルを選び直せる**
+  - 先に書くテスト: `app/web/test/importFile.test.tsx` の「取り込んだあとにもう一度確かめた / 最後に始めた方（新しい確認）の結果を出す」
+  - 実装: `app/web/src/admin/importFile.ts`（`newestResult`）、`app/web/src/admin/Import.tsx`（確かめるときに取り込みの結果を消す、ファイルの選択欄を読んだあとに空にする、選んだファイル名を出す）
+  - 完了条件: `npm test -w web`・`npm run typecheck`・`npm run build` が通る
+- [x] **15. web: スマホの幅で「過去の記録」タブが横にはみ出さない**
+  - 先に書くテスト: なし（クラスだけの変更で、ロジックはない）
+  - 実装: `app/web/src/admin/Import.tsx`（ファイル名を折り返す、表を `overflow-x-auto` で包む、日付・数を `whitespace-nowrap`、ファイルの列に最小幅）
+  - 完了条件: `npm run typecheck`・`npm test`・`npm run build` が通り、390px 幅で横にはみ出さない（画面確認は親エージェント）

@@ -79,6 +79,10 @@ test("given 名前付きで受付した参加者とデモデータ / when 管理
     ["GET", "/api/admin/export/attendances.csv"],
     ["GET", "/api/admin/export/answers.csv"],
     ["GET", "/api/admin/export/events.csv"],
+    // 過去の記録の取り込み（表に名前があっても、確認・取り込み・履歴に名前を返さない）
+    ["POST", "/api/admin/import", { fileName: "past.csv", table: [["日付", "名前"], ["2025/4/5", NAME], ["2025/4/6", "別人 太郎"]] }],
+    ["POST", "/api/admin/import", { fileName: "past.csv", table: [["日付", "名前"], ["2025/4/5", NAME], ["2025/4/6", "別人 太郎"]], dryRun: false }],
+    ["GET", "/api/admin/imports"],
   ];
   // デモの出席一覧も、デモの参加者の名前を出さない
   const demoEvent = JSON.parse((await req("/api/admin/events")).text).find((e: any) => e.place === "（デモデータ）");

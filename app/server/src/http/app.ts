@@ -1,12 +1,15 @@
-// HTTP API。受付（iPad）用は http/kiosk.ts、管理の登録系は http/adminRecords.ts、管理の集計系は http/adminReports.ts。
+// HTTP API。受付（iPad）用は http/kiosk.ts、管理の登録系は http/adminRecords.ts、管理の集計系は http/adminReports.ts、
+// 過去の記録の取り込みは http/adminImport.ts。
 // ここでは管理の認証と、ルートの組み合わせだけを行う。usecase は src/compose.ts で組み立てて渡す。
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import type { AdminEventsUsecases } from "../usecase/adminEvents.js";
+import type { AdminImportUsecases } from "../usecase/adminImport.js";
 import type { AdminReportsUsecases } from "../usecase/adminReports.js";
 import type { AdminSurveyUsecases } from "../usecase/adminSurvey.js";
 import type { KioskUsecases } from "../usecase/kiosk.js";
 import type { KioskDeviceUsecases } from "../usecase/kioskDevice.js";
+import { adminImportRoutes } from "./adminImport.js";
 import { adminRecordsRoutes } from "./adminRecords.js";
 import { adminReportsRoutes } from "./adminReports.js";
 import { kioskRoutes } from "./kiosk.js";
@@ -20,9 +23,10 @@ export type HttpDeps = {
   adminEvents: AdminEventsUsecases;
   adminSurvey: AdminSurveyUsecases;
   adminReports: AdminReportsUsecases;
+  adminImport: AdminImportUsecases;
 };
 
-export function createHttpApp({ sessionSecret, authenticateAdmin, kiosk, kioskDevice, adminEvents, adminSurvey, adminReports }: HttpDeps) {
+export function createHttpApp({ sessionSecret, authenticateAdmin, kiosk, kioskDevice, adminEvents, adminSurvey, adminReports, adminImport }: HttpDeps) {
   const app = new Hono();
 
   app.get("/api/health", (c) => c.json({ ok: true }));
@@ -49,9 +53,10 @@ export function createHttpApp({ sessionSecret, authenticateAdmin, kiosk, kioskDe
     return c.json({ isSet: true });
   });
 
-  // 登録系（会・出席・参加者・選択肢・質問）と集計系（デモデータ・ダッシュボード・報告書・CSV）。上の認証ミドルウェアのあとに付ける
+  // 登録系（会・出席・参加者・選択肢・質問）と集計系（デモデータ・ダッシュボード・報告書・CSV）と過去の記録の取り込み。上の認証ミドルウェアのあとに付ける
   adminApi.route("/", adminRecordsRoutes({ adminEvents, adminSurvey }));
   adminApi.route("/", adminReportsRoutes({ adminReports }));
+  adminApi.route("/", adminImportRoutes({ adminImport }));
 
   app.route("/api/admin", adminApi);
   return app;
