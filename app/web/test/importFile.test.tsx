@@ -1,7 +1,7 @@
 // 過去の記録の取り込み: ファイルを表にする純粋ロジック（CSV・Excel のセル・ひな形・期間の表示）
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cellText, decodeCsv, fileKind, IMPORT_COLUMNS, importSummaryFromError, parseCsv, periodText, readImportFile, sheetsFromWorkbook, templateCsv } from "../src/admin/importFile";
+import { cellText, decodeCsv, fileKind, IMPORT_COLUMNS, importSummaryFromError, newestResult, parseCsv, periodText, readImportFile, sheetsFromWorkbook, templateCsv } from "../src/admin/importFile";
 
 test("given 引用符・カンマ・改行・CRLF を含む CSV / when 表にする / then セルどおりに分ける", () => {
   assert.deepEqual(parseCsv('日付,名前\r\n2025/4/5,"山田, 花子"\r\n2025/4/6,"一行目\n二行目"\n2025/4/7,"言った""はい"""\n'), [
@@ -83,4 +83,15 @@ test("given ひな形 / when 見出しを見る / then 参加者ID の次に仮�
   const heads = parseCsv(templateCsv().slice(1))[0];
   assert.equal(heads[heads.indexOf("参加者ID") + 1], "仮会員ID");
   assert.ok(IMPORT_COLUMNS.some(([h, n]) => h === "仮会員ID" && n.includes("同じ人")));
+});
+
+test("given 取り込んだあとにもう一度確かめた / when 画面に出す結果を選ぶ / then 最後に始めた方（新しい確認）の結果を出す", () => {
+  const imported = { data: "取り込みの結果", submittedAt: 100 };
+  const checked = { data: "確認の結果", submittedAt: 200 };
+  assert.equal(newestResult(checked, imported), "確認の結果");
+  assert.equal(newestResult({ data: "確認の結果", submittedAt: 100 }, { data: "取り込みの結果", submittedAt: 200 }), "取り込みの結果");
+  // 新しい確認の結果がまだない（確かめている途中・失敗）なら、古い取り込みの結果は出さない
+  assert.equal(newestResult({ data: undefined, submittedAt: 300 }, imported), undefined);
+  assert.equal(newestResult({ data: undefined, submittedAt: 0 }, { data: undefined, submittedAt: 0 }), undefined);
+  assert.equal(newestResult({ data: "確認の結果", submittedAt: 100 }, { data: undefined, submittedAt: 0 }), "確認の結果");
 });
