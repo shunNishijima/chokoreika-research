@@ -33,3 +33,7 @@
   - 先に書くテスト: なし
   - 実装: `app/` で `npm run typecheck`・`npm test`・`npm run build`
   - 完了条件: すべて通り、PR の `check` が通る
+- [ ] **8. 「いつの会ですか？」をスマホの幅に収める**
+  - 先に書くテスト: なし（見た目の大きさだけで、ロジックは変えない。`startEvent.test.tsx` は通ったままにする）
+  - 実装: `app/web/src/kiosk/Kiosk.tsx` の日付の画面だけ、小さい画面の文字・高さ・余白を小さくし、`md:` で今の大きさに戻す
+  - 完了条件: 390×844 で横にはみ出さず、日付が欠けず、日付を選んだあと開始ボタンがスクロールせずに見える。768px 以上は今と同じ。`npm run typecheck`・`npm test`・`npm run build` が通る
