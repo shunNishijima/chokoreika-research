@@ -57,6 +57,13 @@
       "when": 1797383787183,
       "tag": "0007_participant_external_id",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797884479220,
+      "tag": "0008_survey_responses",
+      "breakpoints": true
     }
   ]
 }
