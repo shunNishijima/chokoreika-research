@@ -15,6 +15,8 @@ export type Range = { from?: string; to?: string; kind?: string; host?: string; 
 export const HELPER_ROLES = ["準備を手伝った", "担当"];
 export const NON_MEMBER = "入っていない";
 const UNKNOWN = "不明";
+// 「杖・手押し車などで来た人」に数えない来かた
+const UNASSISTED_MOBILITY = ["歩いて", "自転車", "その他"];
 
 export function nextCode(maxCode: string | null): string {
   const n = maxCode ? parseInt(maxCode, 10) : 0;
@@ -82,7 +84,7 @@ export function buildDashboard(data: Dataset, range: Range) {
     helpers: new Set(rows.filter((r) => HELPER_ROLES.includes(r.role)).map((r) => r.participantId)).size,
     nonMemberRate: ratio(consented.filter((p) => p.club === NON_MEMBER).length, consented.length),
     livingAloneRate: ratio(consented.filter((p) => p.livingAlone === "はい").length, consented.filter((p) => p.livingAlone && p.livingAlone !== "答えない").length),
-    assistedMobilityRate: ratio(consented.filter((p) => p.mobility && !["歩いて", "その他"].includes(p.mobility)).length, consented.filter((p) => p.mobility).length),
+    assistedMobilityRate: ratio(consented.filter((p) => p.mobility && !UNASSISTED_MOBILITY.includes(p.mobility)).length, consented.filter((p) => p.mobility).length),
   };
 
   const series = events.map((e) => {
