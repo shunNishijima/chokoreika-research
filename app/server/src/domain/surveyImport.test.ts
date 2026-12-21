@@ -144,7 +144,10 @@ test("given 登録済みの年代・生まれ年と合わない年齢、答え�
     { "氏名（問1）": "架空 一子", "年齢（歳・問7）": "76", "性別（問8）": "答えない" },
     { "氏名（問1）": "架空 二子", "年齢（歳・問7）": "77" },
   ], { participants: [person(1, "架空 一子", { ageGroup: "65〜74歳", birthYear: 1948, gender: "女性" }), person(2, "架空 二子", { birthYear: 1950 })] });
-  assert.deepEqual(p.responses[0].issues, ["登録と違う: 年代 登録=65〜74歳 回答=76歳（75〜84歳）"]); // 2026−1948=78 は 76 と2ずれる
+  assert.deepEqual(p.responses[0].issues, [
+    "登録と違う: 年代 登録=65〜74歳 回答=76歳（75〜84歳）",
+    "登録と違う: 生まれ年 登録=1948年（2026年に78歳） 回答=76歳", // 2026−1948=78 は 76 と2ずれる
+  ]);
   assert.deepEqual(p.responses[0].filled, {});
   assert.deepEqual(p.responses[1].issues, []); // 2026−1950=76 と 77 の1ずれは食い違いにしない
   assert.deepEqual(p.responses[1].filled, { ageGroup: "75〜84歳" });

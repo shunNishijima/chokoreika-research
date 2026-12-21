@@ -43,7 +43,7 @@ const ALIASES: Record<string, ImportKey> = {
   きっかけ: "trigger", 一人暮らし: "livingAlone", 来かた: "mobility", 来方: "mobility", 交通手段: "mobility",
   役割: "role", 来たときの気持ち: "moodBefore", 気持ち来: "moodBefore", 帰るときの気持ち: "moodAfter", 気持ち帰: "moodAfter",
 };
-const normHeader = (h: string) => h.replace(/[\s　*＊（）()]/g, "").toLowerCase();
+export const normHeader = (h: string) => h.replace(/[\s　*＊（）()]/g, "").toLowerCase();
 
 // 表（1行目が見出し）を行の配列にする。知らない見出しの列は無視して返す
 export function rowsFromTable(table: string[][]): { rows: RawRow[]; unknownColumns: string[]; missingDate: boolean } {
@@ -182,7 +182,8 @@ export type Plan = {
   errors: RowError[];
 };
 
-const nameKey = (s: string) => s.replace(/[\s　]+/g, "");
+// 名前を比べるときの形（空白・全角の空白を除く）
+export const nameKey = (s: string) => s.replace(/[\s　]+/g, "");
 
 export function planImport(rows: CleanRow[], existing: Existing): Plan {
   const errors: RowError[] = [];
