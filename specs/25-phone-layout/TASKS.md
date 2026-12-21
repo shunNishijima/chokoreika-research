@@ -10,7 +10,7 @@
   - 先に書くテスト: なし（class だけの変更）
   - 実装: `app/web/src/kiosk/Kiosk.tsx`（上の帯・`BigBack`・`Center`・ようこそ・はじめて／2回目・はじめての方の質問・ID の入力・受付できました・ありがとうございました）、`app/web/src/kiosk/Mood.tsx`、`app/web/src/kiosk/CardPreview.tsx`。スマホの値を基本にして `md:` で今の値に戻す。`style` の `clamp` は `md:text-[length:clamp(...)]` に移す
   - 完了条件: 390×844・360×740 で横にはみ出さず、「← 戻る」「とばす →」「読み上げ オフ」が折り返さず、選択肢が横書きで読め、気持ちの5つの表情と参加カードが幅に収まる。`npm run typecheck`・`npm test -w web` が通る
-- [ ] **2. 受付の運営の手順をスマホの幅に合わせる**
+- [x] **2. 受付の運営の手順をスマホの幅に合わせる**
   - 先に書くテスト: なし（class だけの変更）
   - 実装: `app/web/src/kiosk/Kiosk.tsx` の `StartEvent`（全部の手順で `compact`、老人会・活動のボタン、入力欄）、`DeviceSetup`・`ClubPicker`・`EventPicker`
   - 完了条件: 390×844 で老人会・活動のボタンの文字が折り返さず、横にはみ出さない。`npm test -w web` が通る
