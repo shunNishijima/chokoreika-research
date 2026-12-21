@@ -62,11 +62,11 @@ test("given 所属老人会の書き方 / when 確かめる / then 確認でき�
   assert.equal(resolveClub("みゆき", known), "みゆき会");
   assert.equal(resolveClub("みゆき会", known), "みゆき会");
   assert.equal(resolveClub("さくら会", known), "さくら会");
-  assert.equal(resolveClub("みゆきクラブ", known), null);
+  assert.equal(resolveClub("如月", known), null);
   assert.equal(resolveClub(null, known), null);
 });
 
-test("given 運営が確認した書き方（#29） / when 所属老人会を確かめる / then 豊南はほうなん、島田栄寿会・のぞみ会はしまだグループ。喜楽会・如月・みゆきクラブはそろえない", () => {
+test("given 運営が確認した書き方（#29） / when 所属老人会を確かめる / then 豊南はほうなん、島田栄寿会・のぞみ会はしまだグループ。喜楽会・如月はそろえない", () => {
   assert.equal(resolveClub("豊南", []), "ほうなん");
   assert.equal(resolveClub("島田栄寿会", []), "しまだグループ");
   assert.equal(resolveClub("のぞみ会", []), "しまだグループ");
@@ -74,7 +74,15 @@ test("given 運営が確認した書き方（#29） / when 所属老人会を確
   assert.equal(resolveClub("のぞみ会", ["のぞみ会"]), "しまだグループ");
   assert.equal(resolveClub("喜楽会", []), null);
   assert.equal(resolveClub("如月", []), null);
-  assert.equal(resolveClub("みゆきクラブ", []), null);
+});
+
+test("given 運営が確認した書き方（#31） / when 所属老人会を確かめる / then みゆき・幸はみゆき会、ことぶき会はしまだグループ、両方なら両方。1つでも確かめられなければ null", () => {
+  for (const raw of ["みゆきクラブ", "S.C みゆきクラブ", "SC豊中みゆきクラブ", "幸自治会", "幸自治会・みゆきクラブ"]) assert.equal(resolveClub(raw, []), "みゆき会", raw);
+  assert.equal(resolveClub("ことぶき会", []), "しまだグループ");
+  assert.equal(resolveClub("みゆきクラブ・ことぶき会", []), "みゆき会・しまだグループ");
+  assert.equal(resolveClub("みゆきクラブ、ことぶき会", []), "みゆき会・しまだグループ");
+  assert.equal(resolveClub("喜楽会・みゆきクラブ", []), null);
+  assert.equal(resolveClub("のぞみ会・ことぶき会", []), "しまだグループ");
 });
 
 test("given 年齢 / when 年代にする / then 受付の年代の区分", () => {
@@ -179,12 +187,42 @@ test("given 同じ人の回答が2つ / when 埋め方を決める / then 1つ�
 });
 
 test("given 未確認の老人会の書き方 / when 取り込む / then 老人会は埋めず、書いたとおりを残してメモ", () => {
-  const p = plan([{ "氏名（問1）": "架空 一子", "所属老人会（問11）": "みゆきクラブ" }], { participants: [person(1, "架空 一子")] });
+  const p = plan([{ "氏名（問1）": "架空 一子", "所属老人会（問11）": "喜楽会" }], { participants: [person(1, "架空 一子")] });
   const r = p.responses[0];
-  assert.equal(r.row.clubRaw, "みゆきクラブ");
+  assert.equal(r.row.clubRaw, "喜楽会");
   assert.equal(r.row.club, null);
   assert.deepEqual(r.filled, {});
-  assert.deepEqual(r.issues, ["所属老人会の表記が未確認: みゆきクラブ"]);
+  assert.deepEqual(r.issues, ["所属老人会の表記が未確認: 喜楽会"]);
+});
+
+test("given 2つの会に入っている回答（#31） / when 埋め方を決める / then 回答には両方を残し、参加者の老人会は埋めず、食い違いにもしない", () => {
+  const p = plan([
+    { "氏名（問1）": "架空 一子", "所属老人会（問11）": "みゆきクラブ・ことぶき会" },
+    { "氏名（問1）": "架空 二子", "所属老人会（問11）": "みゆきクラブ・ことぶき会" },
+    { "氏名（問1）": "架空 三子", "所属老人会（問11）": "みゆきクラブ・ことぶき会" },
+  ], { participants: [person(1, "架空 一子"), person(2, "架空 二子", { club: "みゆき会" }), person(3, "架空 三子", { club: "ほうなん" })] });
+  for (const r of p.responses) {
+    assert.equal(r.row.club, "みゆき会・しまだグループ");
+    assert.deepEqual(r.filled, {});
+    assert.deepEqual(r.issues, []);
+  }
+  const q = plan([{ "氏名（問1）": "架空 七子", "所属老人会（問11）": "みゆきクラブ・ことぶき会" }]);
+  assert.equal(q.newPeople[0].attrs.club, null);
+});
+
+test("given 非会員で所属の記入がない回答（#31） / when 埋め方を決める / then 老人会は入っていない。空欄だけ埋め、違う値は上書きせずメモ。会員・不明は埋めない", () => {
+  const p = plan([
+    { "氏名（問1）": "架空 一子", "会員区分（問11）": "非会員" },
+    { "氏名（問1）": "架空 二子", "会員区分（問11）": "非会員" },
+    { "氏名（問1）": "架空 三子", "会員区分（問11）": "不明" },
+    { "氏名（問1）": "架空 四子", "会員区分（問11）": "非会員" },
+  ], { participants: [person(1, "架空 一子"), person(2, "架空 二子", { club: "しまだグループ" }), person(3, "架空 三子"), person(4, "架空 四子", { club: "入っていない" })] });
+  assert.deepEqual(p.responses.map((r) => r.row.club), ["入っていない", "入っていない", null, "入っていない"]);
+  assert.deepEqual(p.responses.map((r) => r.filled), [{ club: "入っていない" }, {}, {}, {}]);
+  assert.deepEqual(p.responses[1].issues, ["登録と違う: 老人会 登録=しまだグループ 回答=入っていない"]);
+  assert.deepEqual(p.responses[0].issues, []);
+  const q = plan([{ "氏名（問1）": "架空 八子", "会員区分（問11）": "非会員" }]);
+  assert.equal(q.newPeople[0].attrs.club, "入っていない");
 });
 
 test("given 新しく登録する人 / when 属性を決める / then 回答から性別・年代・一人暮らし・来かた・確認できた老人会（市町村・生まれ年・きっかけは入れない）", () => {
