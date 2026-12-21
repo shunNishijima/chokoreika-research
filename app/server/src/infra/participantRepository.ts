@@ -1,5 +1,5 @@
 // 参加者（participants 表）の Drizzle 実装。登録は出席・回答と1つのトランザクションで保存する
-import { asc, eq, max } from "drizzle-orm";
+import { and, asc, eq, max } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { answers, attendances, participants } from "../db/schema.js";
 import type { ParticipantRepository } from "../usecase/ports.js";
@@ -26,6 +26,10 @@ export function drizzleParticipantRepository(db: Db): ParticipantRepository {
     },
     async setIsTest(code, isTest) {
       const [row] = await db.update(participants).set({ isTest }).where(eq(participants.code, code)).returning();
+      return row ?? null;
+    },
+    async setTown(code, town) {
+      const [row] = await db.update(participants).set({ town }).where(and(eq(participants.code, code), eq(participants.consent, true))).returning();
       return row ?? null;
     },
   };

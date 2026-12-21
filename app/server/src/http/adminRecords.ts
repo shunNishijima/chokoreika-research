@@ -122,9 +122,20 @@ export function adminRecordsRoutes({ adminEvents, adminSurvey }: AdminRecordsHtt
 
   // ---------- 参加者（名前は DB にあるが管理 API には出さない。出してよい項目は domain/adminView.ts で決める） ----------
   r.patch("/participants/:code", async (c) => {
-    const body = z.object({ isTest: z.boolean() }).safeParse(await readJson(c));
+    // テストの印（isTest）と市町村（town、null は空欄。#33）。どちらか1つ以上
+    const body = z.object({ isTest: z.boolean().optional(), town: z.string().trim().min(1).max(40).nullable().optional() })
+      .refine((b) => b.isTest !== undefined || b.town !== undefined).safeParse(await readJson(c));
     if (!body.success) return c.json({ error: "invalid" }, 400);
-    const p = await adminEvents.setParticipantTest(c.req.param("code"), body.data.isTest);
+    const code = c.req.param("code");
+    let p = null;
+    // 市町村を先に変える。同意のない人で断ったときは、テストの印も変えない
+    if (body.data.town !== undefined) {
+      const r = await adminEvents.setParticipantTown(code, body.data.town);
+      if (r.kind === "notFound") return c.json({ error: "not found" }, 404);
+      if (r.kind === "noConsent") return c.json({ error: "記録に同意していない人の属性は保存しません" }, 400);
+      p = r.participant;
+    }
+    if (body.data.isTest !== undefined) p = await adminEvents.setParticipantTest(code, body.data.isTest);
     return p ? c.json(p) : c.json({ error: "not found" }, 404);
   });
 

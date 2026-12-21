@@ -196,6 +196,8 @@ export interface ParticipantRepository {
   list(filter: DemoFilter): Promise<ParticipantDetail[]>;
   // テストの印を変える。ない ID は null
   setIsTest(code: string, isTest: boolean): Promise<ParticipantDetail | null>;
+  // 市町村を変える（null は空欄）。記録に同意している人だけ変える。ない ID・同意していない人は変えずに null
+  setTown(code: string, town: string | null): Promise<ParticipantDetail | null>;
 }
 
 export interface AttendanceRepository {
