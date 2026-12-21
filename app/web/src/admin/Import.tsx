@@ -51,7 +51,7 @@ export function Import() {
   const startCheck = () => { run.reset(); check.mutate(); };
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="space-y-6 max-w-5xl min-w-0">
       <h1 className="text-2xl font-bold">過去の記録を取り込む</h1>
       <p className="text-ink-soft">受付を使う前の会の出席を、Excel（.xlsx）か CSV でまとめて入れられます。<b>1行が「1人が1回の会に来た」記録</b>です。入れた記録は、その行の日付の会として、ダッシュボードや報告書に出ます。</p>
 
@@ -61,9 +61,11 @@ export function Import() {
         <button onClick={downloadTemplate} className="rounded-xl border-2 border-line px-4 py-2 font-bold mb-4">ひな形をダウンロード（CSV・Excel で開けます）</button>
         <details>
           <summary className="cursor-pointer font-bold">列の書き方</summary>
-          <table className="mt-2 text-left text-sm [&_td]:py-1 [&_td]:pr-4 [&_td]:align-top">
-            <tbody>{IMPORT_COLUMNS.map(([h, n]) => <tr key={h} className="border-t border-line"><td className="font-bold whitespace-nowrap">{h}</td><td className="text-ink-soft">{n}</td></tr>)}</tbody>
-          </table>
+          <div className="overflow-x-auto">
+            <table className="mt-2 text-left text-sm [&_td]:py-1 [&_td]:pr-4 [&_td]:align-top">
+              <tbody>{IMPORT_COLUMNS.map(([h, n]) => <tr key={h} className="border-t border-line"><td className="font-bold whitespace-nowrap">{h}</td><td className="text-ink-soft">{n}</td></tr>)}</tbody>
+            </table>
+          </div>
         </details>
       </section>
 
@@ -74,7 +76,7 @@ export function Import() {
             const file = e.target.files?.[0];
             e.target.value = ""; // 同じファイルをもう一度選んでも読み直せるようにする
             choose(file);
-          }} className="font-bold" aria-label="取り込むファイル" />
+          }} className="font-bold max-w-full min-w-0" aria-label="取り込むファイル" />
           {sheets.length > 1 && (
             <label className="flex items-center gap-2 font-bold">シート
               <select value={sheet} onChange={(e) => pickSheet(Number(e.target.value))} className="rounded-lg border-2 border-line px-2 py-1">{sheets.map((s, i) => <option key={i} value={i}>{s.name}</option>)}</select>
@@ -83,9 +85,9 @@ export function Import() {
           <button onClick={startCheck} disabled={!table || check.isPending} className="rounded-xl bg-navy text-white font-bold px-5 py-2 disabled:opacity-40">{check.isPending ? "確かめています…" : "中身を確かめる"}</button>
         </div>
         {readError && <p role="alert" className="mt-3 font-bold text-alert">{readError}</p>}
-        {table && !sum && <p className="mt-3 text-ink-soft">「{fileName}」に{table.length - 1}行あります。「中身を確かめる」を押してください（まだ取り込まれません）。</p>}
+        {table && !sum && <p className="mt-3 text-ink-soft break-all">「{fileName}」に{table.length - 1}行あります。「中身を確かめる」を押してください（まだ取り込まれません）。</p>}
         {check.isError && <p role="alert" className="mt-3 font-bold text-alert">確かめられませんでした。もう一度お試しください。</p>}
-        {sum && <p className="mt-3 text-ink-soft">ファイル: {fileName}</p>}
+        {sum && <p className="mt-3 text-ink-soft break-all">ファイル: {fileName}</p>}
         {sum && <SummaryView sum={sum} />}
       </section>
 
@@ -133,12 +135,14 @@ function SummaryView({ sum }: { sum: ImportSummary }) {
           <p className="text-ink-soft">期間: {periodText(sum.events)}</p>
           <details>
             <summary className="cursor-pointer font-bold">会ごとの人数を見る</summary>
-            <table className="mt-2 text-left text-sm [&_td]:py-1 [&_td]:pr-4 [&_th]:pr-4">
-              <thead className="text-ink-soft"><tr><th>日付</th><th>種類</th><th>主催</th><th>会場</th><th>出席</th><th /></tr></thead>
-              <tbody>{sum.events.map((e, i) => (
-                <tr key={i} className="border-t border-line"><td className="whitespace-nowrap">{e.date}</td><td>{e.kind}</td><td>{e.host || "—"}</td><td>{e.place || "—"}</td><td className="tabular-nums">{e.attendances}人</td><td className="text-ink-soft">{e.existing ? "すでにある会に追加" : "新しく作る"}</td></tr>
-              ))}</tbody>
-            </table>
+            <div className="overflow-x-auto">
+              <table className="mt-2 text-left text-sm [&_td]:py-1 [&_td]:pr-4 [&_th]:pr-4 [&_th]:whitespace-nowrap">
+                <thead className="text-ink-soft"><tr><th>日付</th><th>種類</th><th>主催</th><th>会場</th><th>出席</th><th /></tr></thead>
+                <tbody>{sum.events.map((e, i) => (
+                  <tr key={i} className="border-t border-line"><td className="whitespace-nowrap">{e.date}</td><td>{e.kind}</td><td>{e.host || "—"}</td><td>{e.place || "—"}</td><td className="tabular-nums whitespace-nowrap">{e.attendances}人</td><td className="text-ink-soft whitespace-nowrap">{e.existing ? "すでにある会に追加" : "新しく作る"}</td></tr>
+                ))}</tbody>
+              </table>
+            </div>
           </details>
         </>
       )}
@@ -160,21 +164,23 @@ function History({ rows }: { rows: ImportHistoryRow[] }) {
       <p className="text-ink-soft mb-3">取り消すと、その取り込みで入れた出席を消します。取り込みで作った会や参加者は、ほかに記録がなければ一緒に消えます（受付で増えた記録は残ります）。</p>
       {undo.isError && <p role="alert" className="mb-3 font-bold text-alert">取り消せませんでした。もう一度お試しください。</p>}
       {rows.length === 0 ? <p className="text-ink-soft">まだありません</p> : (
-        <table className="w-full text-left [&_td]:py-2 [&_td]:pr-4 [&_th]:pr-4">
-          <thead className="text-sm text-ink-soft"><tr><th>取り込んだ日時</th><th>ファイル</th><th>会</th><th>参加者</th><th>出席</th><th /></tr></thead>
-          <tbody>{rows.map((r) => (
-            <tr key={r.id} className="border-t border-line">
-              <td className="whitespace-nowrap">{new Date(r.createdAt).toLocaleString("ja-JP", { dateStyle: "short", timeStyle: "short" })}</td>
-              <td>{r.fileName || "—"}<span className="block text-xs text-ink-soft">{r.admin}</span></td>
-              <td className="tabular-nums">{r.events}</td><td className="tabular-nums">{r.participants}</td><td className="tabular-nums">{r.attendances}</td>
-              <td className="text-right whitespace-nowrap">
-                {confirm === r.id ? (
-                  <span className="flex gap-1 justify-end"><button onClick={() => undo.mutate(r.id)} disabled={undo.isPending} className="rounded-lg bg-alert text-white px-3 py-1 font-bold">取り消す</button><button onClick={() => setConfirm(null)} className="rounded-lg border-2 border-line px-3 py-1">やめる</button></span>
-                ) : <button onClick={() => setConfirm(r.id)} className="text-sm text-ink-soft underline">この取り込みを取り消す</button>}
-              </td>
-            </tr>
-          ))}</tbody>
-        </table>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left [&_td]:py-2 [&_td]:pr-4 [&_th]:pr-4 [&_th]:whitespace-nowrap">
+            <thead className="text-sm text-ink-soft"><tr><th>取り込んだ日時</th><th>ファイル</th><th>会</th><th>参加者</th><th>出席</th><th /></tr></thead>
+            <tbody>{rows.map((r) => (
+              <tr key={r.id} className="border-t border-line">
+                <td className="whitespace-nowrap">{new Date(r.createdAt).toLocaleString("ja-JP", { dateStyle: "short", timeStyle: "short" })}</td>
+                <td className="min-w-40 break-all">{r.fileName || "—"}<span className="block text-xs text-ink-soft">{r.admin}</span></td>
+                <td className="tabular-nums whitespace-nowrap">{r.events}</td><td className="tabular-nums whitespace-nowrap">{r.participants}</td><td className="tabular-nums whitespace-nowrap">{r.attendances}</td>
+                <td className="text-right whitespace-nowrap">
+                  {confirm === r.id ? (
+                    <span className="flex gap-1 justify-end"><button onClick={() => undo.mutate(r.id)} disabled={undo.isPending} className="rounded-lg bg-alert text-white px-3 py-1 font-bold">取り消す</button><button onClick={() => setConfirm(null)} className="rounded-lg border-2 border-line px-3 py-1">やめる</button></span>
+                  ) : <button onClick={() => setConfirm(r.id)} className="text-sm text-ink-soft underline">この取り込みを取り消す</button>}
+                </td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
       )}
     </section>
   );
