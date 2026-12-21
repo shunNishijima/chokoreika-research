@@ -32,7 +32,7 @@ const TABLE = [
   row({ ...S, "氏名（問1）": "", "原票参照": "しまだ 02", "確認事項": "無記名。", "暮らしの様子（問10）": "ひとり暮らし" }),
   row({ ...M, "氏名（問1）": "架空 二子", "原票参照": "みゆき 01", "性別（問8）": "女性", "所属老人会（問11）": "みゆき", "暮らしの様子（問10）": "家族などと一緒に暮らしている" }),
   row({ ...M, "氏名（問1）": "架空 三子", "原票参照": "みゆき 02", "確認事項": "氏名の漢字は要確認。" }),
-  row({ ...M, "氏名（問1）": "架空 四子", "原票参照": "みゆき 03", "確認事項": "名前は名簿表記に統一。", "年齢（歳・問7）": "88", "所属老人会（問11）": "みゆきクラブ" }),
+  row({ ...M, "氏名（問1）": "架空 四子", "原票参照": "みゆき 03", "確認事項": "名前は名簿表記に統一。", "年齢（歳・問7）": "88", "所属老人会（問11）": "喜楽会" }),
 ];
 const input = (dryRun: boolean, table = TABLE) => ({ fileName: "映画会アンケート.xlsx", table, dryRun, admin: "admin@example.com" });
 
@@ -119,8 +119,8 @@ test("given アンケートの表 / when 取り込む / then 回答・会・新�
     ["existing", "2026-12-16", "架空 一子"], ["anonymous", "2026-12-16", null], ["existing", "2026-12-19", "架空 二子"], ["unlinked", "2026-12-19", "架空 三子"], ["new", "2026-12-19", "架空 四子"],
   ]);
   assert.deepEqual(saved[0].filled, { ageGroup: "75〜84歳", livingAlone: "はい" });
-  assert.deepEqual(saved[4].issues, ["所属老人会の表記が未確認: みゆきクラブ"]);
-  assert.equal(saved[4].clubRaw, "みゆきクラブ");
+  assert.deepEqual(saved[4].issues, ["所属老人会の表記が未確認: 喜楽会"]);
+  assert.equal(saved[4].clubRaw, "喜楽会");
 
   const hist = await imp.listImports();
   assert.deepEqual({ ...hist[0], id: 0, createdAt: null }, { id: 0, fileName: "映画会アンケート.xlsx", admin: "admin@example.com", kind: "survey", events: 1, participants: 1, attendances: 2, responses: 5, createdAt: null });
