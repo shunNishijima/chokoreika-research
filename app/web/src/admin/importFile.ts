@@ -129,3 +129,9 @@ export function importSummaryFromError(text: string): ImportSummary | null {
   if (!body || typeof body !== "object" || typeof (body as { error?: unknown }).error !== "string") return null;
   return { ...EMPTY_SUMMARY, ...(body as Partial<ImportSummary>) };
 }
+
+// 確認と取り込みのうち、最後に始めた方の結果（react-query の mutation の data・submittedAt）。
+// 取り込んだあとに確かめ直したときに、古い取り込みの結果を出さないため。まだ結果がなければ undefined
+export function newestResult<T>(a: { data: T | undefined; submittedAt: number }, b: { data: T | undefined; submittedAt: number }): T | undefined {
+  return a.submittedAt >= b.submittedAt ? a.data : b.data;
+}

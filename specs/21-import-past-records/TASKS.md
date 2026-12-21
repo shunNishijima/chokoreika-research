@@ -57,3 +57,7 @@
   - 先に書くテスト: なし
   - 実装: `index.html`・`design/index.html` に仮会員IDを書く。`app/` で `npm run typecheck`・`npm test`・`npm run build`
   - 完了条件: すべて通る
+- [x] **14. web: 取り込んだあとに確かめ直すと新しい結果を出し、同じファイルを選び直せる**
+  - 先に書くテスト: `app/web/test/importFile.test.tsx` の「取り込んだあとにもう一度確かめた / 最後に始めた方（新しい確認）の結果を出す」
+  - 実装: `app/web/src/admin/importFile.ts`（`newestResult`）、`app/web/src/admin/Import.tsx`（確かめるときに取り込みの結果を消す、ファイルの選択欄を読んだあとに空にする、選んだファイル名を出す）
+  - 完了条件: `npm test -w web`・`npm run typecheck`・`npm run build` が通る

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "../lib/api";
 import {
-  IMPORT_COLUMNS, importSummaryFromError, periodText, readImportFile, templateCsv, TEMPLATE_FILE_NAME,
+  IMPORT_COLUMNS, importSummaryFromError, newestResult, periodText, readImportFile, templateCsv, TEMPLATE_FILE_NAME,
   type ImportHistoryRow, type ImportSheet, type ImportSummary,
 } from "./importFile";
 
@@ -46,7 +46,9 @@ export function Import() {
     } catch (e) { setReadError(e instanceof Error ? e.message : "ファイルが読めませんでした"); }
   };
   const pickSheet = (i: number) => { setSheet(i); check.reset(); run.reset(); };
-  const sum = run.data ?? check.data;
+  // 確かめ直したら、前の取り込みの結果ではなく新しい確認の結果を出す
+  const sum = newestResult(check, run);
+  const startCheck = () => { run.reset(); check.mutate(); };
 
   return (
     <div className="space-y-6 max-w-5xl">
@@ -68,17 +70,22 @@ export function Import() {
       <section className="rounded-2xl bg-card border border-line p-5">
         <h2 className="text-xl font-bold mb-3">2. ファイルを選んで中身を確かめる</h2>
         <div className="flex flex-wrap gap-3 items-center">
-          <input type="file" accept=".xlsx,.csv" onChange={(e) => choose(e.target.files?.[0])} className="font-bold" aria-label="取り込むファイル" />
+          <input type="file" accept=".xlsx,.csv" onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = ""; // 同じファイルをもう一度選んでも読み直せるようにする
+            choose(file);
+          }} className="font-bold" aria-label="取り込むファイル" />
           {sheets.length > 1 && (
             <label className="flex items-center gap-2 font-bold">シート
               <select value={sheet} onChange={(e) => pickSheet(Number(e.target.value))} className="rounded-lg border-2 border-line px-2 py-1">{sheets.map((s, i) => <option key={i} value={i}>{s.name}</option>)}</select>
             </label>
           )}
-          <button onClick={() => check.mutate()} disabled={!table || check.isPending} className="rounded-xl bg-navy text-white font-bold px-5 py-2 disabled:opacity-40">{check.isPending ? "確かめています…" : "中身を確かめる"}</button>
+          <button onClick={startCheck} disabled={!table || check.isPending} className="rounded-xl bg-navy text-white font-bold px-5 py-2 disabled:opacity-40">{check.isPending ? "確かめています…" : "中身を確かめる"}</button>
         </div>
         {readError && <p role="alert" className="mt-3 font-bold text-alert">{readError}</p>}
-        {table && !sum && <p className="mt-3 text-ink-soft">{table.length - 1}行あります。「中身を確かめる」を押してください（まだ取り込まれません）。</p>}
+        {table && !sum && <p className="mt-3 text-ink-soft">「{fileName}」に{table.length - 1}行あります。「中身を確かめる」を押してください（まだ取り込まれません）。</p>}
         {check.isError && <p role="alert" className="mt-3 font-bold text-alert">確かめられませんでした。もう一度お試しください。</p>}
+        {sum && <p className="mt-3 text-ink-soft">ファイル: {fileName}</p>}
         {sum && <SummaryView sum={sum} />}
       </section>
 
