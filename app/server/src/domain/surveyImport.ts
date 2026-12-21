@@ -112,13 +112,30 @@ export const SC_HOSTS: Record<string, string> = { しまだ: "しまだグルー
 export const CLUB_ALIASES: Record<string, string> = {
   みゆき: "みゆき会", みゆき会: "みゆき会",
   豊南: "ほうなん",
-  島田栄寿会: "しまだグループ", のぞみ会: "しまだグループ",
+  島田栄寿会: "しまだグループ", のぞみ会: "しまだグループ", ことぶき会: "しまだグループ",
 };
+// 「みゆき」か「幸」が付く書き方（みゆきクラブ・SC豊中みゆきクラブ・幸自治会 など）はすべて みゆき会（#31）
+const MIYUKI = /みゆき|幸/;
 
-// 所属老人会を確かめる。確認済みの書き方ならその名前（先に見る）、known（設定の老人会の一覧・会の主催の名前）とそのまま同じならその名前。ほかは null
+// 1つの会の書き方を確かめる。確認済みの書き方を先に見て、次に known（設定の老人会の一覧・会の主催の名前）とそのまま同じか
+function resolveOneClub(name: string, known: readonly string[]): string | null {
+  return CLUB_ALIASES[name] ?? (MIYUKI.test(name) ? "みゆき会" : known.includes(name) ? name : null);
+}
+
+// 所属老人会を確かめる。「・」「、」で区切った会を1つずつ確かめ、全部確かめられたら同じものをまとめて「・」でつなぐ
+// （2つの会に入っている人は「みゆき会・しまだグループ」）。1つでも確かめられなければ null
 export function resolveClub(raw: string | null, known: readonly string[]): string | null {
   if (!raw) return null;
-  return CLUB_ALIASES[raw] ?? (known.includes(raw) ? raw : null);
+  const parts = raw.split(/[・、,，]/).map((x) => x.trim()).filter(Boolean);
+  const clubs = parts.map((x) => resolveOneClub(x, known));
+  if (!clubs.length || clubs.some((c) => c === null)) return null;
+  return [...new Set(clubs)].join("・");
+}
+
+// 回答の老人会。所属が確かめられればその名前、会員区分が「非会員」で所属の記入がなければ「入っていない」（#31）
+export function responseClub(clubRaw: string | null, memberStatus: string | null, known: readonly string[]): string | null {
+  if (clubRaw) return resolveClub(clubRaw, known);
+  return memberStatus === "非会員" ? "入っていない" : null;
 }
 
 // 年齢 → 受付の年代（CHOICES.ageGroup）
@@ -144,7 +161,8 @@ export function attrsFromAnswers(a: Pick<SurveyAnswers, "gender" | "age" | "livi
     ageGroup: ageGroupOf(a.age),
     livingAlone: (a.living && LIVING[a.living]) ?? null,
     mobility: (a.mobilityToday && MOBILITY[a.mobilityToday]) ?? null,
-    club: a.club,
+    // 2つ以上の会（「・」でつないだもの）は、1つだけ入る参加者の老人会に決められないので埋めない
+    club: a.club && !a.club.includes("・") ? a.club : null,
   };
 }
 
@@ -206,7 +224,7 @@ export function planSurveyImport(rows: SurveyRow[], existing: SurveyExisting): S
   let sameAsBefore = 0;
 
   for (const src of rows) {
-    const row: SurveyRow = { ...src, club: resolveClub(src.clubRaw, existing.knownClubs) };
+    const row: SurveyRow = { ...src, club: responseClub(src.clubRaw, src.memberStatus, existing.knownClubs) };
     const issues = [...row.notes];
     if (row.clubRaw && !row.club) issues.push(`所属老人会の表記が未確認: ${row.clubRaw}`);
     if (row.sourceRef && previous.has(`${row.surveyedOn}|${row.sourceRef}`)) sameAsBefore++;
