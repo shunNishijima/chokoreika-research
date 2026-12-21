@@ -3,7 +3,8 @@
 import { DEMO_NAME_PREFIX, DEMO_PLACE } from "../domain/demo.js";
 import type {
   AnswerRepository, AttendanceRecord, AttendanceRepository, ClubActivityRepository, DemoRepository, EventRecord, EventRepository, ImportRecord, ImportRepository, OptionRepository, ParticipantAttributes,
-  ParticipantDetail, ParticipantRecord, ParticipantRepository, Passcodes, QuestionRecord, QuestionRepository, SettingRepository,
+  NewSurveyResponse, ParticipantDetail, ParticipantRecord, ParticipantRepository, Passcodes, QuestionRecord, QuestionRepository, SettingRepository,
+  SurveyResponseRecord, SurveyResponseRepository,
 } from "./ports.js";
 
 // 同意しない人は属性を持たない（undefined）。Drizzle では null になる
@@ -27,6 +28,8 @@ export function createMemoryStore() {
   const attendances: StoredAttendance[] = [];
   const answers: { participantId: number; questionId: number; value: string; createdAt: Date }[] = [];
   const imports: ImportRecord[] = [];
+  // 紙アンケートの回答（Drizzle では survey_responses。名前も持つ）
+  const surveyResponses: (SurveyResponseRecord & { name: string | null })[] = [];
   // 取り込みで作った記録の履歴の ID（Drizzle では各表の import_id）
   const importOf = { events: new Map<number, number>(), participants: new Map<number, number>(), attendances: new Map<number, number>() };
   let seq = 0;
@@ -242,7 +245,7 @@ export function createMemoryStore() {
 
   const importRepo: ImportRepository = {
     async save(input, makeCode) {
-      const imp: ImportRecord = { id: nextId(), fileName: input.fileName, admin: input.admin, events: 0, participants: 0, attendances: 0, createdAt: new Date() };
+      const imp: ImportRecord = { id: nextId(), fileName: input.fileName, admin: input.admin, kind: "records", events: 0, participants: 0, attendances: 0, responses: 0, createdAt: new Date() };
       const evIds = input.events.map((e) => {
         const ev: EventRecord = { place: "", isTest: false, ...e, id: nextId() };
         events.push(ev);
@@ -274,10 +277,70 @@ export function createMemoryStore() {
       imports.push(imp);
       return { ...imp, alreadyThere: input.attendances.length - inserted };
     },
+    async saveSurvey(input, makeCode) {
+      const imp: ImportRecord = { id: nextId(), fileName: input.fileName, admin: input.admin, kind: "survey", events: 0, participants: 0, attendances: 0, responses: 0, createdAt: new Date() };
+      const evIds = input.events.map((e) => {
+        const ev: EventRecord = { place: "", isTest: false, ...e, id: nextId() };
+        events.push(ev);
+        importOf.events.set(ev.id, imp.id);
+        return ev.id;
+      });
+      let last = participants.map((p) => p.code).sort().at(-1) ?? null;
+      const pIds = input.people.map((p) => {
+        last = makeCode(last);
+        if (participants.some((x) => x.code === last)) throw new Error(`duplicate code ${last}`);
+        const row: StoredParticipant = { id: nextId(), code: last, consent: true, ...p.attributes, name: p.attributes.name ?? null, isTest: false, createdAt: p.createdAt };
+        participants.push(row);
+        importOf.participants.set(row.id, imp.id);
+        return row.id;
+      });
+      const resolve = (ref: { id: number } | { newIndex: number }, created: number[]) => ("id" in ref ? ref.id : created[ref.newIndex]);
+      let inserted = 0;
+      for (const a of input.attendances) {
+        const eventId = resolve(a.event, evIds);
+        const participantId = resolve(a.person, pIds);
+        if (attendances.some((x) => x.eventId === eventId && x.participantId === participantId)) continue;
+        const row: StoredAttendance = { ...newAttendance(eventId, participantId, null), checkedInAt: a.checkedInAt };
+        attendances.push(row);
+        importOf.attendances.set(row.id, imp.id);
+        inserted++;
+      }
+      // 空欄だけ埋める（保存するときに空欄でなくなっていれば埋めない）
+      let filled = 0;
+      const fill = (r: NewSurveyResponse) => {
+        const done: Record<string, string> = {};
+        if (!r.person || !("id" in r.person)) return done;
+        const p = participants.find((x) => x.id === (r.person as { id: number }).id);
+        for (const [k, v] of Object.entries(r.filled)) {
+          const key = k as keyof typeof r.filled;
+          if (p && v != null && p[key] == null) { p[key] = v; done[k] = v; filled++; }
+        }
+        return done;
+      };
+      for (const r of input.responses) {
+        const { event, person, filled: _f, ...answers } = r;
+        surveyResponses.push({
+          ...answers, id: nextId(), importId: imp.id, eventId: resolve(event, evIds), participantId: person ? resolve(person, pIds) : null,
+          filled: fill(r), createdAt: new Date(),
+        });
+      }
+      Object.assign(imp, { events: evIds.length, participants: pIds.length, attendances: inserted, responses: input.responses.length });
+      imports.push(imp);
+      return { ...imp, alreadyThere: input.attendances.length - inserted, filled };
+    },
     async list() { return [...imports].sort((a, b) => b.id - a.id).map((i) => ({ ...i })); },
     async undo(id) {
       if (!imports.some((i) => i.id === id)) return false;
       const keep = <T>(arr: T[], ok: (x: T) => boolean) => arr.splice(0, arr.length, ...arr.filter(ok));
+      // アンケートの回答が埋めた項目を、今も同じ値なら空欄に戻す
+      for (const r of surveyResponses.filter((x) => x.importId === id)) {
+        const p = participants.find((x) => x.id === r.participantId);
+        for (const [k, v] of Object.entries(r.filled)) {
+          const key = k as "gender" | "ageGroup" | "livingAlone" | "mobility" | "club";
+          if (p && p[key] === v) p[key] = null;
+        }
+      }
+      keep(surveyResponses, (r) => r.importId !== id);
       keep(attendances, (a) => importOf.attendances.get(a.id) !== id);
       keep(events, (e) => importOf.events.get(e.id) !== id || attendances.some((a) => a.eventId === e.id));
       keep(participants, (p) => importOf.participants.get(p.id) !== id || attendances.some((a) => a.participantId === p.id));
@@ -285,13 +348,26 @@ export function createMemoryStore() {
       // 残った記録の印は消える（Drizzle では on delete set null）
       for (const m of Object.values(importOf)) for (const [k, v] of m) if (v === id) m.delete(k);
       keep(imports, (i) => i.id !== id);
+      // 消えた人・会を指す回答は空になる（Drizzle では on delete set null）
+      for (const r of surveyResponses) {
+        if (r.participantId !== null && !participants.some((p) => p.id === r.participantId)) r.participantId = null;
+        if (r.eventId !== null && !events.some((e) => e.id === r.eventId)) r.eventId = null;
+      }
       return true;
+    },
+  };
+
+  const surveyResponseRepo: SurveyResponseRepository = {
+    async list() {
+      return [...surveyResponses]
+        .sort((a, b) => a.surveyedOn.localeCompare(b.surveyedOn) || (a.sourceRef ?? "").localeCompare(b.sourceRef ?? "") || a.id - b.id)
+        .map(({ name: _n, ...r }) => ({ ...r, reasons: r.reasons ? [...r.reasons] : null, issues: [...r.issues], filled: { ...r.filled } }));
     },
   };
 
   return {
     // テストで中身を確かめるための生データ
-    data: { settings, options, questions, events, clubActivities, participants, attendances, answers, imports },
+    data: { settings, options, questions, events, clubActivities, participants, attendances, answers, imports, surveyResponses },
     repos: {
       settings: settingRepo,
       options: optionRepo,
@@ -303,6 +379,7 @@ export function createMemoryStore() {
       answers: answerRepo,
       demo: demoRepo,
       imports: importRepo,
+      surveyResponses: surveyResponseRepo,
     },
   };
 }
