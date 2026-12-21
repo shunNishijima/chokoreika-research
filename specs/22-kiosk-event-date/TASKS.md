@@ -41,7 +41,7 @@
   - 先に書くテスト: `app/web/test/startEvent.test.tsx` の「given 別の日 / when 開く / then 年に今年が入り、月・日は空で、日付選び（type=date）は出ない」「given 別の日 / when 全角で月・日を入れて始める / then その日付を（過去の会）付きで出し、その日付で会を始める」「given ありえない日付・範囲外 / when 入れる / then 知らせて、始めるボタンは押せない」
   - 実装: `app/web/src/kiosk/Kiosk.tsx` の日付の画面だけ。年・月・日の欄（`type="text" inputMode="numeric"`、月に autoFocus）。小さい画面の文字・高さ・余白を小さくし、`md:` で今の大きさに戻す
   - 完了条件: `npm test -w web`・`npm run typecheck` が通る。390×844 で横にはみ出さず、入力欄と開始ボタンがスクロールせずに見える（画面確認は親エージェント）。768px 以上は今と同じ
-- [ ] **10. 設計ノートと全体の確認**
+- [x] **10. 設計ノートと全体の確認**
   - 先に書くテスト: なし
   - 実装: `index.html` の 3/3 の説明を年・月・日の入力に直す。`app/` で `npm run typecheck`・`npm test`・`npm run build`
   - 完了条件: すべて通り、PR の `check` が通る
