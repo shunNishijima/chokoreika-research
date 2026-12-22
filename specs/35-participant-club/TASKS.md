@@ -8,4 +8,4 @@
   - テスト: `app/server/src/http/demo.test.ts` に「given 実データの参加者 / when 老人会を PATCH / then 変わり、null で空欄、市町村と一緒にも送れ、同意なしは 400」
   - 実装: `http/adminRecords.ts`
   - 完了条件: テストが通る
-- [ ] 3. 必須チェック（typecheck・test・build）
+- [x] 3. 必須チェック（typecheck・test・build）
