@@ -130,7 +130,7 @@ export function adminRecordsRoutes({ adminEvents, adminSurvey }: AdminRecordsHtt
     let p = null;
     // 市町村を先に変える。同意のない人で断ったときは、テストの印も変えない
     if (body.data.town !== undefined) {
-      const r = await adminEvents.setParticipantTown(code, body.data.town);
+      const r = await adminEvents.setParticipantAttributes(code, { town: body.data.town });
       if (r.kind === "notFound") return c.json({ error: "not found" }, 404);
       if (r.kind === "noConsent") return c.json({ error: "記録に同意していない人の属性は保存しません" }, 400);
       p = r.participant;

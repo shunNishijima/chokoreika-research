@@ -56,6 +56,8 @@ export type ParticipantAttributes = {
 export type ParticipantRecord = { id: number; code: string; name: string | null };
 // 参加者の全列（管理で使う）。名前を含むので、管理 API に出すときは domain/adminView.ts の toAdminParticipant を通す
 // externalId は仮会員ID（SC の名簿の番号。過去の記録の取り込みで付く）
+// 管理 API で直せる参加者の属性（#33・#35）
+export type ParticipantPlacePatch = { town?: string | null; club?: string | null };
 export type ParticipantDetail = ParticipantRecord & Omit<ParticipantAttributes, "name"> & { externalId: string | null; consent: boolean; isTest: boolean; createdAt: Date };
 
 export type AttendanceRecord = {
@@ -196,8 +198,8 @@ export interface ParticipantRepository {
   list(filter: DemoFilter): Promise<ParticipantDetail[]>;
   // テストの印を変える。ない ID は null
   setIsTest(code: string, isTest: boolean): Promise<ParticipantDetail | null>;
-  // 市町村を変える（null は空欄）。記録に同意している人だけ変える。ない ID・同意していない人は変えずに null
-  setTown(code: string, town: string | null): Promise<ParticipantDetail | null>;
+  // 市町村・老人会を変える（null は空欄、ない項目は変えない）。記録に同意している人だけ変える。ない ID・同意していない人は変えずに null
+  setAttributes(code: string, patch: ParticipantPlacePatch): Promise<ParticipantDetail | null>;
 }
 
 export interface AttendanceRepository {

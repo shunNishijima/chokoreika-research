@@ -28,8 +28,9 @@ export function drizzleParticipantRepository(db: Db): ParticipantRepository {
       const [row] = await db.update(participants).set({ isTest }).where(eq(participants.code, code)).returning();
       return row ?? null;
     },
-    async setTown(code, town) {
-      const [row] = await db.update(participants).set({ town }).where(and(eq(participants.code, code), eq(participants.consent, true))).returning();
+    async setAttributes(code, patch) {
+      const set = { ...(patch.town !== undefined && { town: patch.town }), ...(patch.club !== undefined && { club: patch.club }) };
+      const [row] = await db.update(participants).set(set).where(and(eq(participants.code, code), eq(participants.consent, true))).returning();
       return row ?? null;
     },
   };
