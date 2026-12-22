@@ -151,10 +151,11 @@ export function createMemoryStore() {
       p.isTest = isTest;
       return participantRow(p);
     },
-    async setTown(code, town) {
+    async setAttributes(code, patch) {
       const p = participants.find((x) => x.code === code && x.consent);
       if (!p) return null;
-      p.town = town;
+      if (patch.town !== undefined) p.town = patch.town;
+      if (patch.club !== undefined) p.club = patch.club;
       return participantRow(p);
     },
   };

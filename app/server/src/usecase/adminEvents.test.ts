@@ -19,7 +19,7 @@ function addEvent(store: Store, e: { date: string; place?: string; isTest?: bool
 }
 
 let pid = 1000;
-function addPerson(store: Store, p: { code: string; name?: string | null; isTest?: boolean; town?: string; consent?: boolean }) {
+function addPerson(store: Store, p: { code: string; name?: string | null; isTest?: boolean; town?: string; club?: string; consent?: boolean }) {
   const row = { id: ++pid, consent: true, name: null, isTest: false, createdAt: new Date("2026-12-01T00:00:00Z"), ...p };
   store.data.participants.push(row);
   return row;
@@ -161,23 +161,34 @@ test("given 参加者 / when テストの印を変える / then 変えた参加�
 test("given 同意ありの参加者 / when 市町村を変える / then 変わり、null で空欄に戻る", async () => {
   const { store, admin } = setup();
   addPerson(store, { code: "0101", name: "本物 一郎", town: "豊中町" });
-  const r = await admin.setParticipantTown("0101", "豊中市");
+  const r = await admin.setParticipantAttributes("0101", { town: "豊中市" });
   assert.equal(r.kind, "ok");
   assert.equal(r.kind === "ok" && r.participant.town, "豊中市");
   assert.equal(r.kind === "ok" && "name" in r.participant, false);
   assert.equal(store.data.participants.find((p) => p.code === "0101")!.town, "豊中市");
-  await admin.setParticipantTown("0101", null);
+  await admin.setParticipantAttributes("0101", { town: null });
   assert.equal(store.data.participants.find((p) => p.code === "0101")!.town, null);
 });
 
 test("given 同意なしの参加者 / when 市町村を変える / then 断って何も変えない", async () => {
   const { store, admin } = setup();
   addPerson(store, { code: "0102", consent: false });
-  assert.deepEqual(await admin.setParticipantTown("0102", "豊中市"), { kind: "noConsent" });
+  assert.deepEqual(await admin.setParticipantAttributes("0102", { town: "豊中市", club: "みゆき会" }), { kind: "noConsent" });
   assert.equal(store.data.participants.find((p) => p.code === "0102")!.town ?? null, null);
 });
 
 test("given ない番号 / when 市町村を変える / then notFound", async () => {
   const { admin } = setup();
-  assert.deepEqual(await admin.setParticipantTown("9999", "豊中市"), { kind: "notFound" });
+  assert.deepEqual(await admin.setParticipantAttributes("9999", { town: "豊中市" }), { kind: "notFound" });
+});
+
+test("given 同意ありの参加者 / when 老人会を変える / then 変わり、null で空欄に戻り、市町村はそのまま", async () => {
+  const { store, admin } = setup();
+  addPerson(store, { code: "0103", town: "豊中市", club: "さくら会" });
+  const r = await admin.setParticipantAttributes("0103", { club: "みゆき会" });
+  assert.equal(r.kind === "ok" && r.participant.club, "みゆき会");
+  await admin.setParticipantAttributes("0103", { club: null });
+  const row = store.data.participants.find((p) => p.code === "0103")!;
+  assert.equal(row.club, null);
+  assert.equal(row.town, "豊中市");
 });

@@ -1,7 +1,7 @@
 // 管理の会・出席・参加者（/api/admin の登録系）。
 // 参加者は toAdminParticipant を通して返し、名前を管理 API に出さない（#4）。
 import { toAdminParticipant } from "../domain/adminView.js";
-import type { AttendanceRepository, DemoFilter, EventPatch, EventRepository, NewEvent, ParticipantRepository } from "./ports.js";
+import type { AttendanceRepository, DemoFilter, EventPatch, EventRepository, NewEvent, ParticipantPlacePatch, ParticipantRepository } from "./ports.js";
 
 export type AdminEventsDeps = {
   events: EventRepository;
@@ -53,9 +53,9 @@ export function createAdminEventsUsecases({ events, attendances, participants, n
     return p ? toAdminParticipant(p) : null;
   }
 
-  // 市町村を直す（#33）。記録に同意していない人の属性は保存しない決まりなので断る
-  async function setParticipantTown(code: string, town: string | null) {
-    const p = await participants.setTown(code, town);
+  // 市町村・老人会を直す（#33・#35）。記録に同意していない人の属性は保存しない決まりなので断る
+  async function setParticipantAttributes(code: string, patch: ParticipantPlacePatch) {
+    const p = await participants.setAttributes(code, patch);
     if (p) return { kind: "ok" as const, participant: toAdminParticipant(p) };
     return (await participants.findByCode(code)) ? { kind: "noConsent" as const } : { kind: "notFound" as const };
   }
@@ -69,6 +69,6 @@ export function createAdminEventsUsecases({ events, attendances, participants, n
     deleteAttendance,
     listParticipants,
     setParticipantTest,
-    setParticipantTown,
+    setParticipantAttributes,
   };
 }
