@@ -3,7 +3,7 @@
 export const DEMO_PLACE = "（デモデータ）";
 export const DEMO_NAME_PREFIX = "デモ ";
 // デモデータを入れるとき、選択肢の老人会の末尾に足す（既にあれば足さない）
-export const DEMO_CLUBS = ["みゆき会", "さくら会", "ひまわり会"] as const;
+export const DEMO_CLUBS = ["みゆき会", "ほうなん", "ひまわり会"] as const;
 
 type DemoEvent = { date: string; kind: string; host: string; nextDate: string | null };
 type DemoPerson = { name: string; ageGroup: string; gender: string; town: string; club: string; trigger: string; livingAlone: string; mobility: string };
@@ -22,7 +22,7 @@ function pick<T>(r: () => number, items: readonly (readonly [T, number])[]): T {
 }
 
 const CITIES = [["豊中市", 34], ["吹田市", 14], ["池田市", 10], ["箕面市", 10], ["大阪市", 12], ["茨木市", 5], ["高槻市", 3], ["摂津市", 3], ["豊能町", 2], ["枚方市", 2]] as const;
-const CLUBS = [["みゆき会", 40], ["さくら会", 25], ["ひまわり会", 15], ["ほかの老人会", 6], ["入っていない", 14]] as const;
+const CLUBS = [["みゆき会", 40], ["ほうなん", 25], ["ひまわり会", 15], ["ほかの老人会", 6], ["入っていない", 14]] as const;
 const FAMILY = ["山本", "田中", "中村", "小林", "加藤", "吉田", "山田", "佐々木", "松本", "井上", "木村", "林", "清水", "森", "池田", "橋本", "石川", "前田"];
 const GIVEN_M = ["一郎", "次郎", "三郎", "茂", "勇", "清", "実", "博"];
 const GIVEN_F = ["和子", "幸子", "節子", "洋子", "恵子", "京子", "久子", "照子"];
@@ -31,14 +31,14 @@ function iso(d: Date) { return d.toISOString().slice(0, 10); }
 
 export function generateDemo(today: string, seed = 20261122) {
   const r = rng(seed);
-  // 過去26週の土曜: 2週おきに朝ご飯会（みゆき会・さくら会を交互）、月1回 映画会（ひまわり会）
+  // 過去26週の土曜: 2週おきに朝ご飯会（みゆき会・ほうなんを交互）、月1回 映画会（ひまわり会）
   const end = new Date(`${today}T00:00:00Z`);
   const start = new Date(end); start.setUTCDate(start.getUTCDate() - 7 * 26);
   while (start.getUTCDay() !== 6) start.setUTCDate(start.getUTCDate() + 1);
   const events: DemoEvent[] = [];
   for (let d = new Date(start), i = 0; d < end; d.setUTCDate(d.getUTCDate() + 14), i++) {
     const next = new Date(d); next.setUTCDate(next.getUTCDate() + 14);
-    events.push({ date: iso(d), kind: "朝ご飯会", host: i % 2 ? "さくら会" : "みゆき会", nextDate: iso(next) });
+    events.push({ date: iso(d), kind: "朝ご飯会", host: i % 2 ? "ほうなん" : "みゆき会", nextDate: iso(next) });
     if (i % 2 === 0) {
       const m = new Date(d); m.setUTCDate(m.getUTCDate() + 7);
       if (m < end) { const n2 = new Date(m); n2.setUTCDate(n2.getUTCDate() + 28); events.push({ date: iso(m), kind: "映画会", host: "ひまわり会", nextDate: iso(n2) }); }
